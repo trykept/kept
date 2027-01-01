@@ -1,10 +1,12 @@
-<img src="crates/kept-recorder/assets/logo.svg" width="72" alt="">
+<img src="docs/images/banner.png" alt="Kept: game clips where you choose what's heard">
 
-# Kept
+**[Website](https://gitzetazero.github.io/kept/)** · **[Privacy](https://gitzetazero.github.io/kept/privacy/)** · **[Report a problem](https://github.com/gitzetazero/kept/issues/new/choose)** · **[En español](https://gitzetazero.github.io/kept/es/)**
 
-Game clips where you choose what's heard. Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
+Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
 
 It is free and open source, and made to use as little of your PC as possible. It is in early development: Windows only, and there is no installer yet.
+
+![A Bloons TD 6 clip open in the editor, with a separate volume for the game and for Media Player](docs/images/editor.png)
 
 ## What works
 
@@ -20,6 +22,10 @@ It is free and open source, and made to use as little of your PC as possible. It
 
 - Automatic clips, sharing and cloud storage.
 - Linux and macOS.
+
+| Pick a quality by name | Change every key |
+|---|---|
+| ![The four quality presets](docs/images/quality.png) | ![The keys for clips, long recordings, the desktop and screenshots](docs/images/keys.png) |
 
 Discord sends everyone in a call as one sound, so Kept can't separate the people in it.
 
@@ -43,6 +49,10 @@ Tests need FFmpeg on the path. The ones that record the real screen and sound ar
 
 [Measurements](docs/measurements.md) has the memory and processor use.
 
+## Help out
+
+Problems and ideas are welcome in [issues](https://github.com/gitzetazero/kept/issues/new/choose), in English or Spanish. For a big change, open an issue first so we can agree on it.
+
 ## License
 
 Copyright (C) 2026-2027 gitzetazero
@@ -51,4 +61,4 @@ Copyright (C) 2026-2027 gitzetazero
 
 The license covers the code, not the name "Kept" or its logo. Please give your own version another name and logo.
 
-The window is made with [Slint](https://slint.dev).
+The window is made with [Slint](https://slint.dev). Games shown in the pictures belong to their owners and have nothing to do with Kept.

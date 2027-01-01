@@ -1,0 +1,16 @@
+name: Suggest an idea / Proponer una idea
+description: Something you'd like Kept to do. Algo que te gustaría que hiciera Kept.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to do? / ¿Qué te gustaría poder hacer?
+      description: Tell us when you'd use it. Cuéntanos cuándo lo usarías.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now? / ¿Cómo lo haces ahora?
+      description: Optional. Another app, or not at all. Opcional. Con otra app, o no puedes.

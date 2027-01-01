@@ -1,0 +1,50 @@
+name: Report a problem / Informar de un problema
+description: Something in Kept doesn't work. Algo de Kept no funciona.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Spanish. Everything here is public, so leave out private clips and personal details.
+
+        Escribe en español o inglés. Todo esto es público: no incluyas clips privados ni datos personales.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / ¿Qué ha pasado?
+      description: What you did, what you expected, and what Kept did. Qué hiciste, qué esperabas y qué hizo Kept.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part? / ¿Qué parte?
+      options:
+        - Finding the game / Detectar el juego
+        - Recording or saving / Grabar o guardar
+        - Sound / Sonido
+        - Library or editor / Biblioteca o editor
+        - Settings / Configuración
+        - Something else / Otra cosa
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game / Juego
+      placeholder: Rocket League (Epic)
+  - type: input
+    id: pc
+    attributes:
+      label: Windows version and graphics card / Versión de Windows y tarjeta gráfica
+      placeholder: Windows 11 25H2, RTX 4060
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Registro
+      description: |
+        Optional. The last lines of `%LOCALAPPDATA%\Kept\log.txt`. They can show game names and folders with your user name, so check them first.
+        Opcional. Las últimas líneas de ese archivo. Pueden mostrar juegos y carpetas con tu nombre de usuario, así que revísalas antes.
+      render: text
