@@ -18,6 +18,8 @@ It is free and open source, and made to use as little of your PC as possible. It
 - Four quality presets. Clips are H.264 in MP4, so they play everywhere. The graphics chip does the encoding.
 - English and Spanish.
 
+<img src="docs/images/ghost/look.svg" width="120" align="right" alt="">
+
 ## Not yet
 
 - Automatic clips, sharing and cloud storage.
@@ -48,6 +50,8 @@ Start `target/release/kept.exe` to record and `target/release/kept-library.exe` 
 Tests need FFmpeg on the path. The ones that record the real screen and sound are off by default: `cargo test -p kept-platform -- --ignored --test-threads=1`.
 
 [Measurements](docs/measurements.md) has the memory and processor use.
+
+<img src="docs/images/ghost/wave.svg" width="120" align="right" alt="">
 
 ## Help out
 

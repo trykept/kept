@@ -430,7 +430,7 @@ msgid "Record the desktop"
 msgstr "Grabar el escritorio"
 
 msgid "Screenshot"
-msgstr "Captura de pantalla"
+msgstr "Captura"
 
 msgid "Screenshots"
 msgstr "Capturas"
@@ -452,6 +452,9 @@ msgstr "Del juego, o de toda la pantalla si no hay juego."
 
 msgid "Clips"
 msgstr "Clips"
+
+msgid "Record desktop"
+msgstr "Grabar escritorio"
 
 msgid "1 clip"
 msgstr "1 clip"

@@ -61,23 +61,33 @@ component KeyCap inherits Rectangle {
     background: Look.raised;
     border-width: 1px;
     border-color: Look.raised-more;
-    cap := Words { text: root.text; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+    cap := Words { overflow: clip; text: root.text; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
 }
 
-// Something else a key does: a picture of it, and the key. Red while it goes on.
+// A key and what it does. Red while that goes on. The words go below when there is little room.
 component Action inherits HorizontalLayout {
-    in property <image> icon;
-    in property <string> key;
+    in property <[string]> keys;
     in property <string> label;
     in property <bool> active;
-    spacing: 5px;
+    in property <bool> narrow;
+    property <color> color: active ? Look.danger : Look.quiet;
     accessible-role: text;
-    accessible-label: label + ": " + key;
-    VerticalLayout {
-        alignment: center;
-        Image { width: 18px; height: 18px; source: root.icon; colorize: root.active ? Look.danger : Look.quiet; }
+    accessible-label: label;
+    if !root.narrow: HorizontalLayout {
+        spacing: 7px;
+        for k in root.keys: VerticalLayout { alignment: center; KeyCap { text: k; } }
+        words := Words { min-width: words.preferred-width; text: root.label; font-size: 13px; color: root.color; vertical-alignment: center; }
     }
-    VerticalLayout { alignment: center; KeyCap { text: root.key; } }
+    if root.narrow: VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 3px;
+            for k in root.keys: KeyCap { height: 22px; text: k; }
+        }
+        small := Words { min-width: small.preferred-width; text: root.label; font-size: 11px; color: root.color; horizontal-alignment: center; }
+    }
 }
 
 export component TopBar inherits Rectangle {
@@ -86,6 +96,7 @@ export component TopBar inherits Rectangle {
     in property <bool> recommended;
     in property <bool> editing;
     in property <bool> maximized;
+    property <bool> narrow: root.width < 1320px;
     callback open-quality();
     callback minimize();
     callback maximize();
@@ -137,18 +148,13 @@ export component TopBar inherits Rectangle {
             alignment: center;
             Button { height: 30px; text: @tr("Start it"); main: true; clicked => { Top.start-recorder(); } }
         }
-        if Top.recorder != Recorder.stopped && Top.recorder != Recorder.off: HorizontalLayout {
-            padding-left: 10px;
-            spacing: 6px;
-            for k in Top.keys: VerticalLayout { alignment: center; KeyCap { text: k; } }
-            if root.width > 1000px: Words { text: @tr("Clip {} s", Top.seconds); color: Look.quiet; vertical-alignment: center; }
-        }
         if Top.recorder != Recorder.stopped: HorizontalLayout {
-            padding-left: 8px;
-            spacing: 12px;
-            if Top.long-key != "": Action { icon: @image-url("icons/long.svg"); key: Top.long-key; label: @tr("Long recording"); active: Top.long; }
-            if Top.desktop-key != "": Action { icon: @image-url("icons/screen.svg"); key: Top.desktop-key; label: @tr("Record the desktop"); active: Top.desktop; }
-            if Top.screenshot-key != "": Action { icon: @image-url("icons/camera.svg"); key: Top.screenshot-key; label: @tr("Screenshot"); }
+            padding-left: 10px;
+            spacing: root.narrow ? 12px : 16px;
+            if Top.recorder != Recorder.off: Action { narrow: root.narrow; keys: Top.keys; label: @tr("Clip {} s", Top.seconds); }
+            if Top.long-key != "": Action { narrow: root.narrow; keys: [Top.long-key]; label: @tr("Long recording"); active: Top.long; }
+            if Top.desktop-key != "": Action { narrow: root.narrow; keys: [Top.desktop-key]; label: @tr("Record desktop"); active: Top.desktop; }
+            if Top.screenshot-key != "": Action { narrow: root.narrow; keys: [Top.screenshot-key]; label: @tr("Screenshot"); }
         }
         Rectangle { horizontal-stretch: 1; }
         Rectangle { width: 4px; }
@@ -168,7 +174,7 @@ export component TopBar inherits Rectangle {
                     padding-right: 14px;
                     spacing: 6px;
                     name := Words { min-width: name.preferred-width; text: root.quality; font-size: 13px; font-weight: 700; vertical-alignment: center; }
-                    if root.recommended: mark := Words { min-width: mark.preferred-width; text: root.width > 1000px ? "★ " + @tr("Recommended") : "★"; font-size: 12px; color: Look.accent-more; vertical-alignment: center; }
+                    if root.recommended: mark := Words { min-width: mark.preferred-width; text: root.width > 980px ? "★ " + @tr("Recommended") : "★"; font-size: 12px; color: Look.accent-more; vertical-alignment: center; }
                 }
                 pill-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open-quality(); } }
             }

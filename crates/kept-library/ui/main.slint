@@ -16,7 +16,7 @@ export component Main inherits Window {
     no-frame: true;
     resize-border-width: self.maximized ? 0px : 5px;
     icon: @image-url("icons/logo.svg");
-    preferred-width: 1120px;
+    preferred-width: 1240px;
     preferred-height: 740px;
     min-width: 860px;
     min-height: 600px;
@@ -75,6 +75,15 @@ export component Main inherits Window {
             padding: 8px;
             padding-left: 16px;
             spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Image {
+                    width: 34px;
+                    height: 35px;
+                    source: root.notice == Notice.saved || root.notice == Notice.exported || root.notice == Notice.smaller ? @image-url("ghost/happy.svg") :
+                        root.notice == Notice.no-gain || root.notice == Notice.deleted ? @image-url("ghost/look.svg") : @image-url("ghost/worried.svg");
+                }
+            }
             Words {
                 vertical-alignment: center;
                 horizontal-stretch: 1;

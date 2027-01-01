@@ -287,7 +287,9 @@ fn a_game_without_focus_shows_a_text_instead() {
     // The window itself is green and white all over.
     let (_, edge, centre) = check(format.unwrap(), packets);
     assert!(edge.iter().all(|c| *c < 4), "{edge:?}");
-    assert!(centre.iter().all(|c| (4..60).contains(c)), "{centre:?}");
+    // Purple, from the ghost: neither the green nor the white of the window.
+    let [r, g, b] = [centre[0], centre[1], centre[2]];
+    assert!(b > r && b > g + 10 && b < 120, "{centre:?}");
 }
 
 #[test]

@@ -1,4 +1,5 @@
-//! The picture shown while the user is not looking at the game: black, with a short text.
+//! The picture shown while the user is not looking at the game: black, with a short text and Kept's ghost
+//! asleep.
 
 use kept_core::tr;
 use windows::core::{w, Result, HSTRING};
@@ -6,6 +7,8 @@ use windows::Win32::Foundation::{COLORREF, E_FAIL, HWND, RECT};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::Graphics::Imaging::*;
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
 /// True when another program is in front of this window's program.
@@ -94,15 +97,39 @@ unsafe fn draw((width, height): (u32, u32)) -> Result<Vec<u8>> {
         let title = tr!("The game is not in focus", "El juego no está enfocado");
         let about = tr!("so it is not being captured", "así que no se está capturando");
         // Colours here are blue, green, red.
-        text(title, h / 18, true, 0x00_EC_EE_F0, h * 43 / 100);
-        text(about, h / 30, false, 0x00_A8_A2_9F, h * 51 / 100);
+        text(title, h / 18, true, 0x00_EC_EE_F0, h * 55 / 100);
+        text(about, h / 30, false, 0x00_A8_A2_9F, h * 63 / 100);
         let _ = GdiFlush();
         let size = width as usize * height as usize * 4;
-        let pixels = std::slice::from_raw_parts(data.cast::<u8>(), size).to_vec();
+        let mut pixels = std::slice::from_raw_parts(data.cast::<u8>(), size).to_vec();
+        // The text says enough without it.
+        if let Err(e) = add_ghost(&mut pixels, width, height) {
+            tracing::warn!("the ghost could not be drawn: {e}");
+        }
         SelectObject(dc, old);
         let _ = DeleteObject(bitmap.into());
         pixels
     });
     let _ = DeleteDC(dc);
     result
+}
+
+/// Puts the ghost above the text. Its picture is on black too.
+unsafe fn add_ghost(pixels: &mut [u8], width: u32, height: u32) -> Result<()> {
+    let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+    let file = wic.CreateStream()?;
+    file.InitializeFromMemory(include_bytes!("../../assets/ghost-sleepy.png"))?;
+    let decoder = wic.CreateDecoderFromStream(&file, std::ptr::null(), WICDecodeMetadataCacheOnDemand)?;
+    let (mut w, mut h) = (0, 0);
+    let frame = decoder.GetFrame(0)?;
+    frame.GetSize(&mut w, &mut h)?;
+    let size = (height * 34 / 100 * w / h, height * 34 / 100);
+    let scaler = wic.CreateBitmapScaler()?;
+    scaler.Initialize(&frame, size.0, size.1, WICBitmapInterpolationModeFant)?;
+    let ghost = WICConvertBitmapSource(&GUID_WICPixelFormat32bppBGR, &scaler)?;
+    if size.0 > width {
+        return Ok(());
+    }
+    let first = ((height * 18 / 100 * width + (width - size.0) / 2) * 4) as usize;
+    ghost.CopyPixels(std::ptr::null(), width * 4, &mut pixels[first..])
 }
