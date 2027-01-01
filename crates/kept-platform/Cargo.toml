@@ -59,3 +59,4 @@ features = [
 
 [dev-dependencies]
 tempfile = "3"
+windows = { version = "0.101", features = ["Win32_System_DataExchange", "Win32_System_StationsAndDesktops"] }

@@ -1,15 +1,18 @@
 //! Changes to clips. Each makes new data and never touches the recorded apps.
 
 use crate::choices::Sound;
+use crate::fit::{any, plan, Plan};
 use kept_core::buffer::{ClipData, TrackData};
 use kept_core::mixer::Mixer;
 use kept_core::settings::{Quality, VideoSettings};
 use kept_core::timeline::Block;
 use kept_core::*;
-use kept_platform::{encode_again, new_aac_decoder, new_aac_encoder, PlatformError};
+use kept_platform::{encode_again, new_aac_decoder, new_aac_encoder, Again, PlatformError};
 use std::path::{Path, PathBuf};
 
 const MIX_BITRATE: u32 = 160_000;
+/// How often a copy is made again when it came out too large.
+const TRIES: u32 = 8;
 /// Extra silent blocks that push the last real ones out of the encoder.
 const FLUSH: i64 = 8;
 
@@ -22,10 +25,19 @@ pub fn apps(clip: &ClipData) -> Vec<SourceInfo> {
 pub fn remix(
     clip: &ClipData,
     sounds: &[Sound],
+    progress: impl FnMut(f32) -> bool,
+) -> Result<Option<TrackData>, PlatformError> {
+    remix_at(clip, sounds, MIX_BITRATE, progress)
+}
+
+fn remix_at(
+    clip: &ClipData,
+    sounds: &[Sound],
+    bitrate: u32,
     mut progress: impl FnMut(f32) -> bool,
 ) -> Result<Option<TrackData>, PlatformError> {
     let io = |e: std::io::Error| PlatformError::Os(e.to_string());
-    let mut encoder = new_aac_encoder(MIX_BITRATE)?;
+    let mut encoder = new_aac_encoder(bitrate)?;
     let mut mixer = Mixer::new();
     let mut heard = vec![];
     for (t, s) in clip.tracks.iter().skip(1).zip(sounds).filter(|(_, s)| s.gain() > 0.0) {
@@ -125,7 +137,9 @@ pub fn make_smaller(
     let (f, pictures) = (clip.video_format.clone(), clip.video.len());
     let length = (clip.end - clip.start).max(1) as f32;
     let s = VideoSettings { quality, codec: VideoCodec::H264, fps: f.fps, ..Default::default() };
-    let made = encode_again(path, &s, (f.width, f.height), None, |t| progress(t as f32 / length))?;
+    let made = encode_again(path, &Again::new(s, (f.width, f.height), (f.width, f.height)), None, |t| {
+        progress(t as f32 / length)
+    })?;
     let Some((format, video)) = made else { return Ok(Smaller::Stopped) };
     if video.len() != pictures {
         return Err(PlatformError::Os(format!("{} of {pictures} pictures came back", video.len())));
@@ -153,6 +167,93 @@ pub fn make_smaller(
             let _ = std::fs::remove_file(&new);
         }
     })
+}
+
+/// What `fit_into` did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Fitted {
+    /// The copy's size in bytes.
+    Done(u64),
+    /// Nothing that is worth watching would fit.
+    TooLong,
+    Stopped,
+}
+
+/// Makes a copy to share that is never larger than `limit` bytes. The clip stays as it is.
+/// A copy that came out too large is made again, and is never given to anyone.
+pub fn fit_into(
+    path: &Path,
+    sounds: &[Sound],
+    part: Option<(Micros, Micros)>,
+    limit: u64,
+    to: &Path,
+    mut progress: impl FnMut(f32) -> bool,
+) -> Result<Fitted, PlatformError> {
+    let io = |e: std::io::Error| PlatformError::Os(e.to_string());
+    let clip = mp4::open_clip(path).map_err(io)?;
+    let f = clip.video_format.clone();
+    let mut cut = clip.clone();
+    let (from, until) = match part {
+        Some((a, b)) => cut.trim(a, b),
+        None => (0, clip.end - clip.start),
+    };
+    let length = until - from;
+    let Some(mut p) = plan(limit, length, (f.width, f.height), f.fps) else { return Ok(Fitted::TooLong) };
+    let Some(mix) = remix_at(&clip, sounds, p.sound, |v| progress(v * 0.1))? else {
+        return Ok(Fitted::Stopped);
+    };
+    let mut new = to.as_os_str().to_owned();
+    new.push(".new");
+    let new = PathBuf::from(new);
+    let write = |video: Option<(VideoFormat, Vec<VideoPacket>)>| {
+        let mut c = for_sharing(clip.clone(), mix.clone(), part);
+        if let Some((format, video)) = video {
+            c = with_video(c, format, video);
+        }
+        // An earlier try, or one from a day when the power went out.
+        let _ = std::fs::remove_file(&new);
+        mp4::save_clip(&c, &new)?;
+        Ok(new.metadata()?.len())
+    };
+    let mut make = || {
+        // The picture as it is, when that already fits. Every place can play H.264.
+        let bytes: u64 = cut.video.iter().map(|p| p.data.len() as u64).sum();
+        if f.codec == VideoCodec::H264 && bytes < limit {
+            let size = write(None).map_err(io)?;
+            if size <= limit {
+                return Ok(Fitted::Done(size));
+            }
+        }
+        let mut room = limit as f64;
+        for _ in 0..TRIES {
+            let Plan { size, fps, rate, .. } = p;
+            let s = VideoSettings { codec: VideoCodec::H264, fps, ..Default::default() };
+            let how = Again {
+                rate: Some(rate),
+                part: Some((from, until)),
+                ..Again::new(s, (f.width, f.height), size)
+            };
+            let made =
+                encode_again(path, &how, None, |t| progress(0.1 + 0.9 * t as f32 / length.max(1) as f32))?;
+            let Some(video) = made else { return Ok(Fitted::Stopped) };
+            let size = write(Some(video)).map_err(io)?;
+            if size <= limit {
+                return Ok(Fitted::Done(size));
+            }
+            // Asks for less by as much as it went over, and then a little more. A smaller
+            // picture follows when the rate gets too low for this one.
+            room *= (limit as f64 / size as f64).min(0.95) * 0.92;
+            p = any(room as u64, length, (f.width, f.height), f.fps);
+        }
+        Ok(Fitted::TooLong)
+    };
+    let result = make();
+    if !matches!(result, Ok(Fitted::Done(_))) {
+        let _ = std::fs::remove_file(&new);
+        return result;
+    }
+    std::fs::rename(&new, to).map_err(io)?;
+    result
 }
 
 /// What `make_smaller` did.

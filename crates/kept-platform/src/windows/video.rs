@@ -184,7 +184,7 @@ impl Parts {
             }
             let Some(transform) = find(&adapter, s.codec) else { continue };
             let made = create_device(&adapter.handle).and_then(|(device, context)| {
-                let encoder = VideoEncoder::new(transform, &device, s, size)?;
+                let encoder = VideoEncoder::new(transform, &device, s, size, None)?;
                 Ok((Converter::new(&device, &context, size, s.fps)?, encoder, device))
             });
             match made {

@@ -1,27 +1,47 @@
 //! Encodes a saved clip's video again, on the graphics chip from start to finish.
 
-use super::d3d::{adapters, create_device, monitor_of};
+use super::d3d::{adapters, create_device, monitor_of, Converter};
 use super::video_encoder::{find, VideoEncoder};
 use crate::{CaptureTarget, PlatformError};
 use kept_core::settings::VideoSettings;
-use kept_core::{VideoFormat, VideoPacket};
+use kept_core::{Micros, VideoFormat, VideoPacket};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use windows::core::{Interface, Result, HSTRING};
+use windows::core::{Interface, Result, GUID, HSTRING};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_NV12, DXGI_SAMPLE_DESC};
 use windows::Win32::Media::MediaFoundation::*;
+use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
 const FIRST_VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 const PICTURES: usize = 8;
 
+/// How to make the new video.
+#[derive(Debug, Clone)]
+pub struct Again {
+    /// With fewer pictures per second than the clip has, some are left out.
+    pub settings: VideoSettings,
+    /// The clip's own size.
+    pub source: (u32, u32),
+    pub size: (u32, u32),
+    /// Bits per second to keep to, instead of the quality in the settings.
+    pub rate: Option<u32>,
+    /// Counted from the start of the file. The new video starts at zero.
+    pub part: Option<(Micros, Micros)>,
+}
+
+impl Again {
+    pub fn new(settings: VideoSettings, source: (u32, u32), size: (u32, u32)) -> Self {
+        Self { settings, source, size, rate: None, part: None }
+    }
+}
+
 /// Returns the new video. `progress` gets the time reached and may stop the work by returning
 /// false, which gives None.
 pub fn encode_again(
     path: &Path,
-    s: &VideoSettings,
-    size: (u32, u32),
+    how: &Again,
     adapter: Option<&str>,
     mut progress: impl FnMut(i64) -> bool,
 ) -> std::result::Result<Option<(VideoFormat, Vec<VideoPacket>)>, PlatformError> {
@@ -29,15 +49,15 @@ pub fn encode_again(
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         MFStartup(MF_VERSION, MFSTARTUP_LITE)?;
     }
-    let mut problem = PlatformError::NoHardwareEncoder { codec: s.codec };
+    let mut problem = PlatformError::NoHardwareEncoder { codec: how.settings.codec };
     for a in adapters(monitor_of(CaptureTarget::PrimaryMonitor))? {
         if adapter.is_some_and(|w| !a.name.to_lowercase().contains(&w.to_lowercase())) {
             continue;
         }
-        let Some(transform) = find(&a, s.codec) else { continue };
+        let Some(transform) = find(&a, how.settings.codec) else { continue };
         let made = create_device(&a.handle).and_then(|(device, context)| {
-            let encoder = VideoEncoder::new(transform, &device, s, size)?;
-            run(path, &device, &context, encoder, size, &mut progress)
+            let encoder = VideoEncoder::new(transform, &device, &how.settings, how.size, how.rate)?;
+            run(path, &device, &context, encoder, how, &mut progress)
         });
         match made {
             Ok(v) => return Ok(v),
@@ -74,10 +94,23 @@ fn run(
     device: &ID3D11Device,
     context: &ID3D11DeviceContext,
     mut encoder: VideoEncoder,
-    size: (u32, u32),
+    how: &Again,
     progress: &mut impl FnMut(i64) -> bool,
 ) -> Result<Option<(VideoFormat, Vec<VideoPacket>)>> {
     let reader = open(path, device)?;
+    let size = how.source;
+    let mut smaller = None;
+    if how.size != size {
+        let c = Converter::new(device, context, how.size, how.settings.fps)?;
+        c.takes_video();
+        smaller = Some(c);
+    }
+    let (from, to) = how.part.unwrap_or((0, i64::MAX));
+    if from > 0 {
+        unsafe { reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(from * 10))? };
+    }
+    let step = 1_000_000 / i64::from(how.settings.fps.max(1));
+    let mut due = 0;
     let desc = D3D11_TEXTURE2D_DESC {
         Width: size.0,
         Height: size.1,
@@ -121,6 +154,16 @@ fn run(
             break;
         }
         let Some(sample) = sample else { continue };
+        // Times in the file are rounded, so a picture may seem a little early.
+        let pts = time / 10 - from;
+        if pts < -1_000 || pts + 2_000 < due {
+            continue;
+        }
+        if pts + from >= to - 1_000 {
+            break;
+        }
+        let pts = pts.max(0);
+        due = (due + step).max(pts - step);
         let picture = &pictures[sent % PICTURES];
         unsafe {
             let buffer: IMFDXGIBuffer = sample.GetBufferByIndex(0)?.cast()?;
@@ -140,12 +183,14 @@ fn run(
                 Some(&part),
             );
         }
-        let pts = time / 10;
         while !encoder.wants_picture() || sent >= packets.len() + PICTURES - 1 {
             wait(&mut encoder, &mut packets, sent)?;
         }
         let key = pts - last_key >= crate::KEYFRAME_INTERVAL;
-        encoder.send(picture, pts, key)?;
+        match &mut smaller {
+            Some(c) => encoder.send(&c.convert(picture, size)?, pts, key)?,
+            None => encoder.send(picture, pts, key)?,
+        }
         if key {
             last_key = pts;
         }

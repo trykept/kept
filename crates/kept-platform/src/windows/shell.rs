@@ -138,3 +138,67 @@ pub fn round_corners() -> bool {
     let _ = unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(round), LPARAM(&raw mut shown as isize)) };
     shown
 }
+
+/// Free and whole bytes of the disk that holds a folder, which may not exist yet.
+pub fn disk_space(folder: &Path) -> Option<(u64, u64)> {
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let there = folder.ancestors().find(|p| p.is_dir())?;
+    let (mut free, mut all) = (0, 0);
+    unsafe { GetDiskFreeSpaceExW(&HSTRING::from(there), Some(&mut free), Some(&mut all), None).ok()? };
+    Some((free, all))
+}
+
+/// A program's own icon: its width, and its pixels as red, green, blue and how solid they are.
+pub fn icon(program: &Path, size: u32) -> Option<(u32, Vec<u8>)> {
+    use windows::Win32::Graphics::Gdi::*;
+    unsafe {
+        let (mut icon, mut id) = ([HICON::default()], 0);
+        let mut path = [0u16; 260];
+        for (to, from) in path[..259].iter_mut().zip(HSTRING::from(program).iter()) {
+            *to = *from;
+        }
+        let found =
+            PrivateExtractIconsW(&path, 0, size as i32, size as i32, Some(&mut icon), Some(&mut id), 0);
+        if found != 1 || icon[0].is_invalid() {
+            return None;
+        }
+        let mut parts = ICONINFO::default();
+        let known = GetIconInfo(icon[0], &mut parts).is_ok();
+        let _ = DestroyIcon(icon[0]);
+        if !known {
+            return None;
+        }
+        let mut shape = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: size as i32,
+                biHeight: -(size as i32),
+                biPlanes: 1,
+                biBitCount: 32,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut read = |bitmap: HBITMAP| {
+            let mut out = vec![0u8; (size * size * 4) as usize];
+            let screen = GetDC(None);
+            let to = Some(out.as_mut_ptr().cast());
+            let rows = GetDIBits(screen, bitmap, 0, size, to, &mut shape, DIB_RGB_COLORS);
+            ReleaseDC(None, screen);
+            (rows == size as i32).then_some(out)
+        };
+        let (colors, mask) = (read(parts.hbmColor), read(parts.hbmMask));
+        let _ = DeleteObject(parts.hbmColor.into());
+        let _ = DeleteObject(parts.hbmMask.into());
+        let (mut colors, mask) = (colors?, mask?);
+        // Old icons say what is clear in a second picture.
+        let old = colors.as_chunks::<4>().0.iter().all(|p| p[3] == 0);
+        for (p, m) in colors.as_chunks_mut::<4>().0.iter_mut().zip(mask.as_chunks::<4>().0) {
+            p.swap(0, 2);
+            if old {
+                p[3] = if m[0] == 0 { 255 } else { 0 };
+            }
+        }
+        Some((size, colors))
+    }
+}

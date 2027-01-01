@@ -70,6 +70,8 @@ impl VideoEncoder {
         device: &ID3D11Device,
         s: &VideoSettings,
         (width, height): (u32, u32),
+        // Bits per second to keep to, instead of a quality.
+        fixed: Option<u32>,
     ) -> Result<Self> {
         unsafe {
             let attributes = transform.GetAttributes()?;
@@ -83,7 +85,7 @@ impl VideoEncoder {
             transform.ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, manager.as_raw() as usize)?;
 
             let controls: ICodecAPI = transform.cast()?;
-            let rate = s.quality.fallback_mbps(s.bitrate_mbps) * 1_000_000;
+            let rate = fixed.unwrap_or(s.quality.fallback_mbps(s.bitrate_mbps) * 1_000_000);
             let set = |what: &GUID, v: VARIANT| {
                 if let Err(e) = controls.SetValue(what, &v) {
                     tracing::debug!("the encoder ignored a setting {what:?}: {e}");
@@ -95,7 +97,7 @@ impl VideoEncoder {
             );
             set(&CODECAPI_AVEncCommonMeanBitRate, VARIANT::from(rate));
             set(&CODECAPI_AVEncCommonMaxBitRate, VARIANT::from(rate + rate / 2));
-            if let Some(level) = s.quality.level() {
+            if let Some(level) = s.quality.level().filter(|_| fixed.is_none()) {
                 // Calm scenes then take little space and busy ones get what they need.
                 let mode = VARIANT::from(eAVEncCommonRateControlMode_Quality.0 as u32);
                 let able = controls.SetValue(&CODECAPI_AVEncCommonRateControlMode, &mode).is_ok()

@@ -140,7 +140,10 @@ fn encoding_again_keeps_every_picture() {
     let c = mp4::open_clip(&path).unwrap();
     let s = VideoSettings { quality: Quality::Featherweight, ..Default::default() };
     let gpu = std::env::var("KEPT_TEST_ADAPTER").ok();
-    let (format, video) = encode_again(&path, &s, (640, 360), gpu.as_deref(), |_| true).unwrap().unwrap();
+    let (format, video) =
+        encode_again(&path, &Again::new(s.clone(), (640, 360), (640, 360)), gpu.as_deref(), |_| true)
+            .unwrap()
+            .unwrap();
     assert_eq!(video.len(), c.video.len());
     for (a, b) in video.iter().zip(&c.video) {
         assert!((a.pts - b.pts).abs() < 20);
@@ -154,5 +157,35 @@ fn encoding_again_keeps_every_picture() {
         p.seek(at).unwrap();
         assert_eq!(second(&p.next(at).unwrap().unwrap()), at / 1_000_000);
     }
-    assert!(encode_again(&path, &s, (640, 360), gpu.as_deref(), |_| false).unwrap().is_none());
+    assert!(encode_again(&path, &Again::new(s, (640, 360), (640, 360)), gpu.as_deref(), |_| false)
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn encoding_again_can_be_smaller_and_only_a_part() {
+    let d = tempfile::tempdir().unwrap();
+    let path = clip(d.path());
+    let c = mp4::open_clip(&path).unwrap();
+    let gpu = std::env::var("KEPT_TEST_ADAPTER").ok();
+    let s = VideoSettings { fps: 30, ..Default::default() };
+    let how = Again {
+        rate: Some(400_000),
+        part: Some((1_000_000, 3_500_000)),
+        ..Again::new(s, (640, 360), (320, 180))
+    };
+    let (format, video) = encode_again(&path, &how, gpu.as_deref(), |_| true).unwrap().unwrap();
+    assert_eq!((format.width, format.height, format.fps), (320, 180, 30));
+    assert_eq!(video.len(), 75);
+    assert!(video[0].keyframe && video[0].pts.abs() < 20, "{}", video[0].pts);
+    assert!(video.windows(2).all(|p| ((p[1].pts - p[0].pts) - 33_333).abs() < 20));
+    let again = d.path().join("again.mp4");
+    mp4::save_clip(&ClipData { video_format: format, video, end: 2_500_000, ..c }, &again).unwrap();
+    let mut p = Pictures::open(&again, (320, 320), false).unwrap();
+    // The colours must come through the smaller size unchanged, or the seconds would not match.
+    for at in [500_000, 1_500_000, 2_300_000] {
+        p.seek(at).unwrap();
+        assert_eq!(second(&p.next(at).unwrap().unwrap()), at / 1_000_000 + 1);
+    }
 }

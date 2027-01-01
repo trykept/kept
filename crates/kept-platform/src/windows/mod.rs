@@ -13,6 +13,7 @@ mod pictures;
 mod player;
 mod processes;
 mod screenshot;
+mod share;
 pub mod shell;
 mod shrink;
 mod stream;
@@ -27,7 +28,8 @@ pub use pictures::{Picture, Pictures};
 pub use player::Player;
 pub use processes::{process_is_running, process_path, process_started};
 pub use screenshot::take_picture;
-pub use shrink::encode_again;
+pub use share::{copy_file, drag_file};
+pub use shrink::{encode_again, Again};
 pub use video::{start_video, start_video_with};
 
 use crate::PlatformError;

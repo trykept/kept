@@ -164,6 +164,12 @@ impl Converter {
         Ok((texture, view.ok_or_else(windows::core::Error::empty)?))
     }
 
+    /// For pictures that come from a clip instead of the screen.
+    pub fn takes_video(&self) {
+        let colors = DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709;
+        unsafe { self.context.VideoProcessorSetStreamColorSpace1(&self.processor, 0, colors) };
+    }
+
     /// `content` is the part of the texture that holds the picture.
     pub fn convert(&mut self, source: &ID3D11Texture2D, content: (u32, u32)) -> Result<ID3D11Texture2D> {
         let desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {

@@ -4,15 +4,18 @@ use kept_core::buffer::{ClipData, TrackData};
 use kept_core::mp4::{self, codec_config};
 use kept_core::settings::Quality;
 use kept_core::*;
-use kept_library::edit::{make_smaller, Smaller};
+use kept_library::edit::{fit_into, make_smaller, Fitted, Smaller};
 use kept_platform::{new_aac_encoder, PlatformError};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Two seconds of moving picture, in far more bytes than it needs.
 fn clip(dir: &Path) -> PathBuf {
+    clip_of(dir, "testsrc2=s=640x360:r=30:d=2,format=yuv420p")
+}
+
+fn clip_of(dir: &Path, src: &str) -> PathBuf {
     let raw = dir.join("v.h264");
-    let src = "testsrc2=s=640x360:r=30:d=2,format=yuv420p";
     let x264 = ["-c:v", "libx264", "-qp", "4", "-x264-params", "bframes=0:keyint=30:scenecut=0:aud=1"];
     let out = Command::new("ffmpeg")
         .args(["-v", "error", "-y", "-f", "lavfi", "-i", src])
@@ -92,4 +95,38 @@ fn a_clip_gets_smaller_and_the_original_is_kept_until_then() {
     // Again, there is little left to gain.
     assert_eq!(make_smaller(&path, Quality::NoLimits, keep, |_| true).unwrap(), Smaller::NoGain);
     assert_eq!(files(d.path()), ["clip.mp4", "old"]);
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_copy_always_fits_the_limit() {
+    let d = tempfile::tempdir().unwrap();
+    // Noise is the worst that an encoder can get.
+    let path = clip_of(d.path(), "testsrc2=s=640x360:r=30:d=2,noise=alls=60:allf=t,format=yuv420p");
+    let before = std::fs::read(&path).unwrap();
+    let to = d.path().join("copy.mp4");
+    for limit in [1_500_000, 400_000, 150_000] {
+        assert!(before.len() as u64 > limit, "{}", before.len());
+        let Fitted::Done(size) = fit_into(&path, &[], None, limit, &to, |_| true).unwrap() else { panic!() };
+        assert!(size <= limit && size == to.metadata().unwrap().len(), "{size} of {limit}");
+        let c = mp4::open_clip(&to).unwrap();
+        assert!((c.end - c.start - 2_000_000).abs() < 50_000 && c.tracks.len() == 1);
+    }
+    // Only a part, which then starts at zero.
+    let Fitted::Done(_) = fit_into(&path, &[], Some((1_000_000, 2_000_000)), 300_000, &to, |_| true).unwrap()
+    else {
+        panic!()
+    };
+    let c = mp4::open_clip(&to).unwrap();
+    assert!((c.end - c.start - 1_000_000).abs() < 50_000);
+    // Already small enough: the picture is not touched.
+    let Fitted::Done(_) = fit_into(&path, &[], None, 1 << 30, &to, |_| true).unwrap() else { panic!() };
+    let (a, b) = (mp4::open_clip(&path).unwrap(), mp4::open_clip(&to).unwrap());
+    assert_eq!(a.video[7].data.load().unwrap(), b.video[7].data.load().unwrap());
+    // Too little room, or stopped: no copy, and nothing left behind.
+    std::fs::remove_file(&to).unwrap();
+    assert_eq!(fit_into(&path, &[], None, 20_000, &to, |_| true).unwrap(), Fitted::TooLong);
+    assert_eq!(fit_into(&path, &[], None, 400_000, &to, |_| false).unwrap(), Fitted::Stopped);
+    assert_eq!(files(d.path()), ["clip.mp4"]);
+    assert!(std::fs::read(&path).unwrap() == before);
 }
