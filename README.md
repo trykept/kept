@@ -1,8 +1,8 @@
-<img src="docs/images/banner.png" alt="Kept: game clips where you choose what's heard">
+<img src="docs/images/banner.png" alt="Kept: like Medal, without the bloat">
 
 **[Website](https://gitzetazero.github.io/kept/)** · **[Privacy](https://gitzetazero.github.io/kept/privacy/)** · **[Report a problem](https://github.com/gitzetazero/kept/issues/new/choose)** · **[En español](https://gitzetazero.github.io/kept/es/)**
 
-Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
+Game clips where you choose what's heard. Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
 
 It is free and open source, and made to use as little of your PC as possible. It is in early development: Windows only, and there is no installer yet.
 
@@ -61,4 +61,4 @@ Copyright (C) 2026-2027 gitzetazero
 
 The license covers the code, not the name "Kept" or its logo. Please give your own version another name and logo.
 
-The window is made with [Slint](https://slint.dev). Games shown in the pictures belong to their owners and have nothing to do with Kept.
+The window is made with [Slint](https://slint.dev). Games shown in the pictures belong to their owners and have nothing to do with Kept. Neither does Medal, which is a trademark of its owner.
