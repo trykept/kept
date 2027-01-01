@@ -1,6 +1,6 @@
 <img src="docs/images/banner.png" alt="Kept: like Medal, without the bloat">
 
-**[Website](https://gitzetazero.github.io/kept/)** · **[Privacy](https://gitzetazero.github.io/kept/privacy/)** · **[Report a problem](https://github.com/gitzetazero/kept/issues/new/choose)** · **[En español](https://gitzetazero.github.io/kept/es/)**
+**[Website](https://trykept.github.io/)** · **[Privacy](https://trykept.github.io/privacy/)** · **[Report a problem](https://github.com/trykept/kept/issues/new/choose)** · **[En español](https://trykept.github.io/es/)**
 
 Game clips where you choose what's heard. Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
 
@@ -37,7 +37,8 @@ Discord sends everyone in a call as one sound, so Kept can't separate the people
 - `crates/kept-platform`: recording, sound and encoding. Each system gets its own folder in `src`. Only `windows` exists so far.
 - `crates/kept-recorder`: the program in the tray.
 - `crates/kept-library`: the window.
-- `website`: [the website](https://gitzetazero.github.io/kept/).
+
+The [website](https://trykept.github.io/) is in [its own repository](https://github.com/trykept/trykept.github.io).
 
 ## Build on Windows
 
@@ -55,7 +56,7 @@ Tests need FFmpeg on the path. The ones that record the real screen and sound ar
 
 ## Help out
 
-Problems and ideas are welcome in [issues](https://github.com/gitzetazero/kept/issues/new/choose), in English or Spanish. For a big change, open an issue first so we can agree on it.
+Problems and ideas are welcome in [issues](https://github.com/trykept/kept/issues/new/choose), in English or Spanish. For a big change, open an issue first so we can agree on it.
 
 ## License
 
