@@ -1,0 +1,140 @@
+//! Small things that Windows does for the user.
+
+use crate::PlatformError;
+use kept_core::settings::Language;
+use std::path::{Path, PathBuf};
+use windows::core::{w, HSTRING};
+use windows::Win32::Globalization::GetUserDefaultUILanguage;
+use windows::Win32::System::Com::*;
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+/// Opens a file or folder, or starts a program.
+pub fn open(path: &Path) {
+    let path = HSTRING::from(path);
+    unsafe { ShellExecuteW(None, w!("open"), &path, None, None, SW_SHOWNORMAL) };
+}
+
+/// Opens the folder with this file selected.
+pub fn show_in_folder(file: &Path) -> Result<(), PlatformError> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let item = ILCreateFromPathW(&HSTRING::from(file));
+        if item.is_null() {
+            return Err(PlatformError::Os(format!("{} was not found", file.display())));
+        }
+        let result = SHOpenFolderAndSelectItems(item, None, 0);
+        ILFree(Some(item));
+        Ok(result?)
+    }
+}
+
+/// Moves a file to the Recycle Bin. Fails, and leaves the file, where there is no Recycle Bin.
+pub fn recycle(file: &Path) -> Result<(), PlatformError> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let work: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_ALL)?;
+        // Without a warning Windows would delete for good what does not fit in the bin.
+        let flags = FOF_ALLOWUNDO | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING;
+        work.SetOperationFlags(flags | FOFX_RECYCLEONDELETE)?;
+        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(file), None)?;
+        work.DeleteItem(&item, None)?;
+        work.PerformOperations()?;
+        if work.GetAnyOperationsAborted()?.as_bool() || file.exists() {
+            return Err(PlatformError::Os("the file could not go to the Recycle Bin".into()));
+        }
+        Ok(())
+    }
+}
+
+/// True for Spanish. Every other system language gets English.
+pub fn spanish(wanted: Language) -> bool {
+    match wanted {
+        Language::En => false,
+        Language::Es => true,
+        // The low ten bits say which language, whatever the country.
+        Language::Auto => (unsafe { GetUserDefaultUILanguage() } & 0x3ff) == 0x0a,
+    }
+}
+
+/// Brings a window of another program to the front. False when there is none.
+pub fn bring_forward(class: &str, title: &str) -> bool {
+    unsafe {
+        let Ok(w) = FindWindowW(&HSTRING::from(class), &HSTRING::from(title)) else { return false };
+        if IsIconic(w).as_bool() {
+            let _ = ShowWindow(w, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(w);
+        true
+    }
+}
+
+/// The title of another program's window. None when there is no such window.
+pub fn window_title(class: &str) -> Option<String> {
+    unsafe {
+        let w = FindWindowW(&HSTRING::from(class), None).ok()?;
+        let mut text = [0u16; 512];
+        let len = GetWindowTextW(w, &mut text);
+        Some(String::from_utf16_lossy(&text[..len.max(0) as usize]))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    Folder,
+    Program,
+}
+
+/// Asks the user for a folder or a program. None when they change their mind. Blocks, so it
+/// needs a thread of its own.
+pub fn pick(what: Pick) -> Option<PathBuf> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let ask: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
+        match what {
+            Pick::Folder => {
+                let options = ask.GetOptions().ok()?;
+                ask.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+            }
+            Pick::Program => {
+                let kind = COMDLG_FILTERSPEC { pszName: w!("*.exe"), pszSpec: w!("*.exe") };
+                ask.SetFileTypes(&[kind]).ok()?;
+            }
+        }
+        ask.Show(Some(GetForegroundWindow())).ok()?;
+        let raw = ask.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = raw.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(raw.0 as *const _));
+        path
+    }
+}
+
+/// Keeps the PC and its screen from going to sleep, for as long as this thread runs.
+pub fn stay_awake(on: bool) {
+    use windows::Win32::System::Power::*;
+    let more = if on { ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED } else { Default::default() };
+    unsafe { SetThreadExecutionState(ES_CONTINUOUS | more) };
+}
+
+/// Gives this thread's windows round corners. Windows 11 makes them square again while maximized, and
+/// Windows 10 always leaves them square. False while this thread shows no window yet.
+pub fn round_corners() -> bool {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::Graphics::Dwm::*;
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    unsafe extern "system" fn round(w: HWND, shown: LPARAM) -> BOOL {
+        if !IsWindowVisible(w).as_bool() {
+            return true.into();
+        }
+        *(shown.0 as *mut bool) = true;
+        let how = DWMWCP_ROUND;
+        let size = size_of_val(&how) as u32;
+        let _ = DwmSetWindowAttribute(w, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const how).cast(), size);
+        true.into()
+    }
+    let mut shown = false;
+    let _ = unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(round), LPARAM(&raw mut shown as isize)) };
+    shown
+}

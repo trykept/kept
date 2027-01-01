@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/kept-core", "crates/kept-platform", "crates/kept-recorder", "crates/kept-library"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+# Audio and MP4 tests simulate hours of recording.
+[profile.dev]
+opt-level = 1
+
+# Slow to optimize, and its tests do little work of their own.
+[profile.dev.package.kept-library]
+opt-level = 0
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

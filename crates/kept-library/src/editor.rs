@@ -1,0 +1,672 @@
+//! One open clip: playing, choosing what is heard, trimming, saving and sharing.
+
+use crate::app::{later, to_quality, with, App};
+use crate::thumbs::{pixels, Pixels};
+use crate::*;
+use kept_core::buffer::ClipData;
+use kept_core::{mp4, Micros, SourceInfo, SourceKind};
+use kept_library::choices::{recorded, BuiltIn, Saved, Sound as Heard};
+use kept_library::edit::{self, Smaller};
+use kept_library::names;
+use kept_platform::{shell, PlatformError, Player};
+use slint::{
+    ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, Timer, TimerMode, VecModel,
+};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const WAVE: (u32, u32) = (600, 40);
+/// The largest picture played. Larger ones cost more than they show in this window.
+const LARGEST: (u32, u32) = (1280, 720);
+
+static OPENED: AtomicU64 = AtomicU64::new(0);
+
+type Part = (Micros, Micros);
+
+pub struct Edit {
+    /// Tells work for this clip apart from work for one opened before.
+    id: u64,
+    path: PathBuf,
+    file: String,
+    length: Micros,
+    /// Moments where a picture can start.
+    keys: Vec<Micros>,
+    apps: Vec<SourceInfo>,
+    sounds: Vec<Heard>,
+    solo: Vec<bool>,
+    part: Part,
+    /// What the file and the notes hold now.
+    saved: (Vec<Heard>, Part),
+    rows: Rc<VecModel<Sound>>,
+    builtin: Vec<BuiltIn>,
+    /// None while the file is being replaced.
+    player: Option<Player>,
+    /// Stops the waveforms when the clip closes.
+    closed: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    busy: bool,
+    leave_after: bool,
+    clock: Timer,
+}
+
+impl Drop for Edit {
+    fn drop(&mut self) {
+        self.closed.store(true, Relaxed);
+        self.stop.store(true, Relaxed);
+    }
+}
+
+/// Windows may handle other messages during this, so it must not run on the window's thread.
+pub fn show_in_folder(path: PathBuf) {
+    std::thread::spawn(move || {
+        let result = shell::show_in_folder(&path);
+        later(move |a| a.report(result));
+    });
+}
+
+fn os(e: std::io::Error) -> PlatformError {
+    PlatformError::Os(e.to_string())
+}
+
+fn seconds(t: Micros) -> f32 {
+    t as f32 / 1e6
+}
+
+fn micros(s: f32) -> Micros {
+    (f64::from(s) * 1e6) as Micros
+}
+
+pub fn connect(window: &Main) {
+    let e = window.global::<Editor>();
+    e.on_back(|| with(App::back));
+    e.on_play(|| with(App::play));
+    e.on_seek(|s| with(|a| a.seek(micros(s))));
+    e.on_trimmed(|| with(App::trimmed));
+    e.on_renamed(|t| with(|a| a.rename(&t)));
+    e.on_toggle(|n| with(|a| a.sound(n, |s| s.on = !s.on)));
+    e.on_volume(|n, v| with(|a| a.sound(n, |s| s.volume = v.max(0) as u32)));
+    e.on_solo(|n| {
+        with(|a| {
+            if let Some(s) = a.edit.as_mut().and_then(|e| e.solo.get_mut(n as usize)) {
+                *s = !*s;
+            }
+            a.show_sounds();
+        })
+    });
+    e.on_choose(|n| with(|a| a.choose(n as usize)));
+    e.on_forget(|n| {
+        with(|a| {
+            let Some(first) = a.edit.as_ref().map(|e| e.builtin.len()) else { return };
+            if (first..first + a.saved.saved.len()).contains(&(n as usize)) {
+                a.saved.saved.remove(n as usize - first);
+                a.save_library();
+                a.show_sounds();
+            }
+        })
+    });
+    e.on_flip_favorite(|| {
+        with(|a| {
+            if let Some(file) = a.edit.as_ref().map(|e| e.file.clone()) {
+                a.flip_favorite(&file);
+                a.show_header();
+            }
+        })
+    });
+    e.on_show_file(|| {
+        with(|a| {
+            if let Some(e) = &a.edit {
+                show_in_folder(e.path.clone());
+            }
+        })
+    });
+    e.on_save(|| with(App::save));
+    e.on_export(|| with(App::export));
+    e.on_stop(|| with(|a| a.edit.iter().for_each(|e| e.stop.store(true, Relaxed))));
+    window.on_make_smaller(|p| with(|a| a.shrink(p)));
+    window.on_delete(|| with(App::delete));
+    window.on_leave(|save| {
+        with(|a| {
+            if save {
+                a.edit.iter_mut().for_each(|e| e.leave_after = true);
+                a.save();
+            } else {
+                a.close();
+            }
+        })
+    });
+    window.on_name_choice(|name| {
+        with(|a| {
+            let Some(e) = &a.edit else { return };
+            if !name.trim().is_empty() {
+                let new = Saved::new(name.trim(), &e.apps, &e.sounds);
+                a.saved.saved.retain(|s| s.name != new.name);
+                a.saved.saved.push(new);
+                a.save_library();
+                a.show_sounds();
+            }
+        })
+    });
+}
+
+/// Draws a waveform. The window gives it its color.
+fn draw(peaks: &[f32]) -> SharedPixelBuffer<Rgba8Pixel> {
+    let mut b = SharedPixelBuffer::<Rgba8Pixel>::new(WAVE.0, WAVE.1);
+    let middle = WAVE.1 as f32 / 2.0;
+    let row = WAVE.0 as usize;
+    for (n, p) in b.make_mut_slice().iter_mut().enumerate() {
+        // Quiet sounds are easier to see this way.
+        let tall = peaks.get(n % row / 3).map_or(0.0, |v| v.min(1.0).sqrt() * middle);
+        let away = ((n / row) as f32 + 0.5 - middle).abs();
+        let shown = n % row % 3 != 2 && away < tall;
+        *p = Rgba8Pixel { r: 255, g: 255, b: 255, a: if shown { 255 } else { 0 } };
+    }
+    b
+}
+
+/// Hands pictures to the window, and skips those it has no time for.
+fn screen(id: u64) -> impl FnMut(kept_platform::Picture) + Send {
+    let next: Arc<Mutex<Option<Pixels>>> = Arc::default();
+    move |p| {
+        let new = pixels(&p);
+        let waiting = next.lock().map(|mut n| n.replace(new).is_some()).unwrap_or(true);
+        if !waiting {
+            let next = next.clone();
+            later(move |a| {
+                let picture = next.lock().ok().and_then(|mut n| n.take());
+                if let (Some(p), true) = (picture, a.is_open(id)) {
+                    a.ui(|w| w.global::<Editor>().set_picture(Image::from_rgb8(p)));
+                }
+            });
+        }
+    }
+}
+
+impl App {
+    fn is_open(&self, id: u64) -> bool {
+        self.edit.as_ref().is_some_and(|e| e.id == id)
+    }
+
+    pub fn open(&mut self, file: &str) {
+        let Some(path) = self.clip(file).map(|c| c.path.clone()) else { return };
+        let clip = match mp4::open_clip(&path) {
+            Ok(c) => c,
+            Err(e) => return self.tell(Notice::CannotOpen, &e.to_string()),
+        };
+        let id = OPENED.fetch_add(1, Relaxed);
+        let apps = edit::apps(&clip);
+        let notes = self.saved.notes(file);
+        let length = clip.end - clip.start;
+        let sounds = notes.sounds.filter(|s| s.len() == apps.len()).unwrap_or_else(|| recorded(&apps));
+        let whole = (0, length);
+        let part = notes.part.filter(|p| 0 <= p.0 && p.0 < p.1 && p.1 <= length).unwrap_or(whole);
+        let keys = clip.video.iter().filter(|p| p.keyframe).map(|p| p.pts - clip.start).collect();
+        let rows = Rc::new(VecModel::default());
+        for a in &apps {
+            rows.push(Sound {
+                name: names::app(&a.name).into(),
+                source: match a.kind {
+                    SourceKind::Game => Source::Game,
+                    SourceKind::VoiceChat => Source::Voice,
+                    SourceKind::Microphone => Source::Microphone,
+                    SourceKind::OtherApps => Source::Others,
+                    SourceKind::AllSystem => Source::System,
+                    _ => Source::App,
+                },
+                ..Default::default()
+            });
+        }
+        let closed = Arc::new(AtomicBool::new(false));
+        waves(id, clip.clone(), closed.clone());
+        self.edit = Some(Edit {
+            id,
+            file: file.into(),
+            length,
+            keys,
+            solo: vec![false; apps.len()],
+            builtin: BuiltIn::useful(&apps),
+            saved: (sounds.clone(), part),
+            part,
+            sounds,
+            apps,
+            rows: rows.clone(),
+            player: None,
+            closed,
+            stop: Arc::default(),
+            busy: false,
+            leave_after: false,
+            clock: Timer::default(),
+            path,
+        });
+        self.ui(|w| {
+            let e = w.global::<Editor>();
+            e.set_sounds(ModelRc::from(rows));
+            e.set_picture(Image::default());
+            e.set_length(seconds(length));
+            e.set_from(seconds(part.0));
+            e.set_to(seconds(part.1));
+            e.set_position(seconds(part.0));
+            e.set_playing(false);
+            e.set_work(Work::None);
+            w.set_notice(Notice::None);
+            w.set_editing(true);
+        });
+        self.start_player(clip, part.0);
+        self.show_header();
+        self.show_sounds();
+    }
+
+    fn start_player(&mut self, clip: ClipData, at: Micros) {
+        let Some(e) = &mut self.edit else { return };
+        match Player::open(&e.path, clip, LARGEST, screen(e.id)) {
+            Ok(p) => {
+                p.seek(at);
+                e.player = Some(p);
+            }
+            Err(e) => self.tell(Notice::CannotOpen, &e.to_string()),
+        }
+        self.set_gains();
+    }
+
+    /// After the file was replaced, or the work was stopped.
+    fn reopen(&mut self) {
+        let Some(path) = self.edit.as_ref().map(|e| e.path.clone()) else { return };
+        let at = self.edit.as_ref().map_or(0, |e| e.part.0);
+        match mp4::open_clip(&path) {
+            Ok(c) => self.start_player(c, at),
+            Err(e) => {
+                self.close();
+                self.tell(Notice::CannotOpen, &e.to_string());
+            }
+        }
+        self.ui(|w| w.global::<Editor>().set_position(seconds(at)));
+    }
+
+    pub fn show_header(&self) {
+        let Some(e) = &self.edit else { return };
+        let Some(c) = self.clip(&e.file) else { return };
+        let details = format!("{}  ·  {}  ·  {}", c.game, c.time, names::size(c.size));
+        self.ui(|w| {
+            let ed = w.global::<Editor>();
+            ed.set_title(self.title(c).into());
+            ed.set_favorite(self.saved.notes(&e.file).favorite);
+            ed.set_details(details.into());
+        });
+    }
+
+    fn set_gains(&self) {
+        let Some(e) = &self.edit else { return };
+        let Some(p) = &e.player else { return };
+        let any = e.solo.contains(&true);
+        for (n, (s, solo)) in e.sounds.iter().zip(&e.solo).enumerate() {
+            p.set_gain(n, if any && !solo { 0.0 } else { s.gain() });
+        }
+    }
+
+    fn show_sounds(&mut self) {
+        self.set_gains();
+        let Some(e) = &self.edit else { return };
+        for (n, (s, solo)) in e.sounds.iter().zip(&e.solo).enumerate() {
+            if let Some(mut r) = e.rows.row_data(n) {
+                (r.on, r.volume, r.solo) = (s.on, s.volume as i32, *solo);
+                e.rows.set_row_data(n, r);
+            }
+        }
+        let builtin = e.builtin.iter().map(|b| {
+            let kind = match b {
+                BuiltIn::Recorded => ChoiceKind::Recorded,
+                BuiltIn::Game => ChoiceKind::Game,
+                BuiltIn::GameAndChat => ChoiceKind::GameAndChat,
+                BuiltIn::Everything => ChoiceKind::Everything,
+            };
+            Choice { kind, name: "".into(), chosen: b.apply(&e.apps) == e.sounds }
+        });
+        let own = self.saved.saved.iter().map(|s| {
+            let chosen = s.apply(&e.apps) == e.sounds;
+            Choice { kind: ChoiceKind::Saved, name: s.name.as_str().into(), chosen }
+        });
+        let choices: Vec<Choice> = builtin.chain(own).collect();
+        let changed = e.saved != (e.sounds.clone(), e.part);
+        self.ui(|w| {
+            let ed = w.global::<Editor>();
+            ed.set_choices(ModelRc::new(VecModel::from(choices)));
+            ed.set_any_solo(e.solo.contains(&true));
+            ed.set_changed(changed);
+        });
+    }
+
+    fn sound(&mut self, n: i32, change: impl FnOnce(&mut Heard)) {
+        if let Some(s) = self.edit.as_mut().and_then(|e| e.sounds.get_mut(n as usize)) {
+            change(s);
+        }
+        self.show_sounds();
+    }
+
+    fn choose(&mut self, n: usize) {
+        let Some(e) = &mut self.edit else { return };
+        if let Some(b) = e.builtin.get(n) {
+            e.sounds = b.apply(&e.apps);
+        } else if let Some(s) = self.saved.saved.get(n - e.builtin.len()) {
+            e.sounds = s.apply(&e.apps);
+        }
+        e.solo.fill(false);
+        self.show_sounds();
+    }
+
+    fn play(&mut self) {
+        let Some(e) = &mut self.edit else { return };
+        let Some(p) = &e.player else { return };
+        if p.is_playing() {
+            p.pause();
+        } else {
+            let at = p.position();
+            if at < e.part.0 || at >= e.part.1 - 50_000 {
+                p.seek(e.part.0);
+            }
+            p.play();
+            e.clock.start(TimerMode::Repeated, Duration::from_millis(33), || with(App::tick));
+        }
+        self.tick();
+    }
+
+    /// Moves the line along while the clip plays.
+    pub fn pause(&mut self) {
+        self.edit.iter().filter_map(|e| e.player.as_ref()).for_each(Player::pause);
+        self.tick();
+    }
+
+    fn tick(&mut self) {
+        let Some(e) = &self.edit else { return };
+        let Some(p) = &e.player else { return e.clock.stop() };
+        let at = p.position();
+        if p.is_playing() && at >= e.part.1 && e.part.1 < e.length {
+            p.pause();
+        }
+        let playing = p.is_playing();
+        if !playing {
+            e.clock.stop();
+        }
+        self.ui(|w| {
+            let ed = w.global::<Editor>();
+            ed.set_position(seconds(at));
+            ed.set_playing(playing);
+        });
+    }
+
+    fn seek(&mut self, to: Micros) {
+        if let Some(p) = self.edit.as_ref().and_then(|e| e.player.as_ref()) {
+            p.seek(to);
+            let at = p.position();
+            self.ui(|w| w.global::<Editor>().set_position(seconds(at)));
+        }
+    }
+
+    /// A part can only start at a whole picture, so the mark moves to where it really starts.
+    fn trimmed(&mut self) {
+        let Some(e) = &mut self.edit else { return };
+        let (mut from, mut to) = (0.0, 0.0);
+        if let Some(w) = self.window.upgrade() {
+            let ed = w.global::<Editor>();
+            (from, to) = (ed.get_from(), ed.get_to());
+        }
+        let wanted = micros(from) + 1_000;
+        let from = e.keys.iter().copied().take_while(|k| *k <= wanted).last().unwrap_or(0);
+        // The mark's place on screen is not exact enough to reach the very end.
+        let to = if micros(to) > e.length - 20_000 { e.length } else { micros(to) };
+        e.part = (from, to);
+        self.ui(|w| {
+            let ed = w.global::<Editor>();
+            ed.set_from(seconds(from));
+            ed.set_to(seconds(to));
+        });
+        self.show_sounds();
+    }
+
+    fn rename(&mut self, title: &str) {
+        let Some(e) = &self.edit else { return };
+        let file = e.file.clone();
+        let Some(c) = self.clip(&file) else { return };
+        let title = title.trim();
+        if title == self.title(c) {
+            return;
+        }
+        let new = (!title.is_empty() && title != c.game).then(|| title.to_string());
+        self.saved.change(&file, |n| n.title = new);
+        self.save_library();
+        self.list();
+    }
+
+    /// Closes the window, unless there is something to save first.
+    pub fn quit(&mut self) {
+        self.leave_settings();
+        self.back();
+        if self.edit.is_none() {
+            let _ = slint::quit_event_loop();
+        } else {
+            self.quitting = true;
+        }
+    }
+
+    pub fn back(&mut self) {
+        self.quitting = false;
+        if self.edit.as_ref().is_some_and(|e| e.busy) {
+            return;
+        }
+        let Some(e) = &self.edit else { return };
+        if e.saved == (e.sounds.clone(), e.part) {
+            self.close();
+        } else {
+            e.player.iter().for_each(Player::pause);
+            self.tick();
+            self.ui(|w| w.set_box(Ask::Leave));
+        }
+    }
+
+    fn close(&mut self) {
+        if self.quitting {
+            let _ = slint::quit_event_loop();
+        }
+        if let Some(e) = self.edit.take() {
+            self.last = e.file.clone();
+        }
+        self.ui(|w| {
+            w.set_editing(false);
+            w.global::<Top>().set_can_go_on(true);
+            w.global::<Editor>().set_picture(Image::default());
+        });
+        self.list();
+    }
+
+    /// Does slow work on its own thread. `done` runs on the window's thread, if the clip is
+    /// still open.
+    fn work<T: Send + 'static>(
+        &mut self,
+        kind: Work,
+        job: impl FnOnce(&mut dyn FnMut(f32) -> bool) -> Result<T, PlatformError> + Send + 'static,
+        done: impl FnOnce(&mut App, Result<T, PlatformError>) + Send + 'static,
+    ) {
+        let Some(e) = &mut self.edit else { return };
+        if e.busy {
+            return;
+        }
+        e.busy = true;
+        e.stop = Arc::default();
+        e.player.iter().for_each(Player::pause);
+        let (id, stop) = (e.id, e.stop.clone());
+        self.tick();
+        self.ui(|w| {
+            let ed = w.global::<Editor>();
+            ed.set_progress(0.0);
+            ed.set_work(kind);
+            w.set_notice(Notice::None);
+        });
+        std::thread::spawn(move || {
+            let mut shown = 0.0;
+            let result = job(&mut |p| {
+                if p - shown > 0.01 {
+                    shown = p;
+                    later(move |a| a.ui(|w| w.global::<Editor>().set_progress(p)));
+                }
+                !stop.load(Relaxed)
+            });
+            later(move |a| {
+                if a.is_open(id) {
+                    a.edit.iter_mut().for_each(|e| e.busy = false);
+                    a.ui(|w| w.global::<Editor>().set_work(Work::None));
+                    done(a, result);
+                }
+            });
+        });
+    }
+
+    /// Writes the chosen sounds into the clip. Every app stays in it, so this can be undone.
+    fn save(&mut self) {
+        let Some(e) = &mut self.edit else { return };
+        if e.busy {
+            return;
+        }
+        if e.sounds == e.saved.0 {
+            return self.saved_now();
+        }
+        // Windows cannot replace a file that is being played.
+        e.player = None;
+        let (path, sounds) = (e.path.clone(), e.sounds.clone());
+        let job = move |progress: &mut dyn FnMut(f32) -> bool| {
+            let mut clip = mp4::open_clip(&path).map_err(os)?;
+            let Some(mix) = edit::remix(&clip, &sounds, progress)? else { return Ok(false) };
+            clip.tracks[0] = mix;
+            mp4::replace_clip(&clip, &path).map_err(os)?;
+            Ok(true)
+        };
+        self.work(Work::Saving, job, |a, result| match result {
+            Ok(true) => {
+                a.refresh();
+                a.saved_now();
+                if a.edit.is_some() {
+                    a.reopen();
+                }
+            }
+            other => {
+                a.edit.iter_mut().for_each(|e| e.leave_after = false);
+                a.reopen();
+                a.report(other.map(|_| ()));
+            }
+        });
+    }
+
+    fn saved_now(&mut self) {
+        let Some(e) = &mut self.edit else { return };
+        e.saved = (e.sounds.clone(), e.part);
+        let (file, leave) = (e.file.clone(), e.leave_after);
+        let sounds = (e.sounds != recorded(&e.apps)).then(|| e.sounds.clone());
+        let part = (e.part != (0, e.length)).then_some(e.part);
+        self.saved.change(&file, |n| (n.sounds, n.part) = (sounds, part));
+        self.save_library();
+        self.show_header();
+        self.show_sounds();
+        if leave {
+            self.close();
+        }
+        self.tell(Notice::Saved, "");
+    }
+
+    fn export(&mut self) {
+        let Some(e) = &self.edit else { return };
+        let Some(c) = self.clip(&e.file) else { return };
+        let title = match &self.saved.notes(&e.file).title {
+            Some(t) => t.clone(),
+            None => Path::new(&c.file).file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+        };
+        let (path, sounds, part) = (e.path.clone(), e.sounds.clone(), e.part);
+        let part = (part != (0, e.length)).then_some(part);
+        let dir = path.with_file_name("Exports");
+        let job = move |progress: &mut dyn FnMut(f32) -> bool| {
+            let clip = mp4::open_clip(&path).map_err(os)?;
+            let Some(mix) = edit::remix(&clip, &sounds, progress)? else { return Ok(None) };
+            std::fs::create_dir_all(&dir).map_err(os)?;
+            let to = dir.join(names::export(&title, |n| dir.join(n).exists()));
+            mp4::save_clip(&edit::for_sharing(clip, mix, part), &to).map_err(os)?;
+            Ok(Some(to))
+        };
+        self.work(Work::Exporting, job, |a, result| match result {
+            Ok(Some(to)) => {
+                a.exported = to;
+                a.tell(Notice::Exported, "");
+            }
+            other => a.report(other.map(|_| ())),
+        });
+    }
+
+    fn shrink(&mut self, preset: Preset) {
+        let Some(e) = &mut self.edit else { return };
+        if e.busy {
+            return;
+        }
+        e.player = None;
+        let path = e.path.clone();
+        let job = move |progress: &mut dyn FnMut(f32) -> bool| {
+            edit::make_smaller(&path, to_quality(preset), shell::recycle, progress)
+        };
+        self.work(Work::Shrinking, job, |a, result| {
+            a.refresh();
+            a.reopen();
+            a.show_header();
+            match result {
+                Ok(Smaller::Done(old, new)) => {
+                    a.tell(Notice::Smaller, &format!("{} → {}", names::size(old), names::size(new)));
+                }
+                Ok(Smaller::NoGain) => a.tell(Notice::NoGain, ""),
+                other => a.report(other.map(|_| ())),
+            }
+        });
+    }
+
+    fn delete(&mut self) {
+        let Some(e) = &mut self.edit else { return };
+        if e.busy {
+            return;
+        }
+        // The waveforms read the file too.
+        e.closed.store(true, Relaxed);
+        e.player = None;
+        let path = e.path.clone();
+        e.busy = true;
+        std::thread::spawn(move || {
+            let result = shell::recycle(&path);
+            later(move |a| match result {
+                Ok(()) => {
+                    // The notes stay, in case the clip comes back from the bin.
+                    a.close();
+                    a.ui(|w| w.global::<Top>().set_can_go_on(false));
+                    a.refresh();
+                    a.tell(Notice::Deleted, "");
+                }
+                Err(e) => {
+                    a.edit.iter_mut().for_each(|e| e.busy = false);
+                    a.reopen();
+                    a.report(Err(e));
+                }
+            });
+        });
+    }
+}
+
+/// Draws every app's waveform, one after another, so the processor stays quiet.
+fn waves(id: u64, clip: ClipData, closed: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        for n in 1..clip.tracks.len() {
+            let found = edit::peaks(&clip, n, WAVE.0 as usize / 3, || !closed.load(Relaxed));
+            let Ok(Some(p)) = found else { return };
+            let picture = draw(&p);
+            later(move |a| {
+                let Some(e) = a.edit.as_ref().filter(|e| e.id == id) else { return };
+                if let Some(mut r) = e.rows.row_data(n - 1) {
+                    r.wave = Image::from_rgba8(picture);
+                    e.rows.set_row_data(n - 1, r);
+                }
+            });
+        }
+    });
+}

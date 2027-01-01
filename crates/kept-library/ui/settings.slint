@@ -1,0 +1,436 @@
+// Every setting, in one place. Changes are saved at once.
+import { ComboBox, ScrollView } from "std-widgets.slint";
+import { Look, Words, Button, Switch } from "parts.slint";
+import { Preset, PresetCard } from "presets.slint";
+
+export enum Section { hotkeys, recording, quality, sound, games, storage, general }
+
+// A list to choose from. The window's owner knows what each place means.
+export struct Pick { labels: [string], index: int }
+export struct Key { keys: string, length: Pick }
+export struct GameRow { name: string, on: bool, length: Pick }
+
+export global Config {
+    in-out property <Section> section: Section.hotkeys;
+    in property <bool> broken;
+    in property <[Key]> hotkeys;
+    in property <string> key-problem;
+    // Empty when turned off.
+    in property <string> long-key;
+    in property <string> desktop-key;
+    in property <string> screenshot-key;
+    in property <Pick> after;
+    in property <bool> record: true;
+    in property <bool> desktop;
+    in property <[string]> extra-games;
+    in property <Preset> preset: Preset.sweet-spot;
+    in property <Pick> height;
+    in property <Pick> fps;
+    in property <Pick> bitrate;
+    in property <bool> microphone-on;
+    in property <Pick> microphone;
+    in property <bool> mono;
+    in property <[string]> voice-apps;
+    in property <[string]> never-record;
+    in property <[GameRow]> games;
+    in property <string> folder;
+    in property <string> space;
+    in property <int> language;
+    in property <bool> start-with-windows;
+
+    callback leave();
+    callback open-file();
+    // The place of the hotkey, the key, and ctrl, alt, shift and the Windows key.
+    callback set-key(int, string, bool, bool, bool, bool) -> bool;
+    // Turns off one of the other keys: -1 long, -2 desktop, -3 screenshot.
+    callback clear-key(int);
+    callback set-length(int, int);
+    callback add-hotkey();
+    callback remove-hotkey(int);
+    callback set-after(int);
+    callback set-record(bool);
+    callback set-desktop(bool);
+    callback add-game();
+    callback remove-game(int);
+    callback set-preset(Preset);
+    callback set-height(int);
+    callback set-fps(int);
+    callback set-bitrate(int);
+    callback set-microphone-on(bool);
+    callback set-microphone(int);
+    callback set-mono(bool);
+    callback add-voice();
+    callback remove-voice(int);
+    callback add-never();
+    callback remove-never(int);
+    callback set-game(string, bool);
+    callback set-game-length(string, int);
+    callback change-folder();
+    callback open-folder();
+    callback set-language(int);
+    callback set-start(bool);
+}
+
+component Group inherits Rectangle {
+    in property <string> title;
+    in property <string> about;
+    background: Look.panel;
+    border-radius: 10px;
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 16px;
+        spacing: 12px;
+        if root.title != "": VerticalLayout {
+            spacing: 3px;
+            Words { text: root.title; font-size: 16px; font-weight: 700; }
+            if root.about != "": Words { text: root.about; color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+        }
+        if root.title != "": Rectangle { height: 1px; background: Look.line; }
+        @children
+    }
+}
+
+component SideItem {
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked;
+    height: 34px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: 6px;
+        background: root.chosen ? Look.raised-more : touch.has-hover ? Look.raised : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; font-weight: root.chosen ? 600 : 400; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Row {
+    in property <string> title;
+    in property <string> about;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Words { text: root.title; font-weight: 600; wrap: word-wrap; }
+            if root.about != "": Words { text: root.about; color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            @children
+        }
+    }
+}
+
+component Choose inherits ComboBox {
+    in property <Pick> pick;
+    in property <string> label;
+    callback chosen(int);
+    width: 150px;
+    height: 34px;
+    model: pick.labels;
+    current-index: pick.index;
+    accessible-label: label;
+    selected => { root.chosen(self.current-index); }
+}
+
+component KeyBox {
+    in property <string> keys;
+    in property <int> index;
+    property <bool> waiting;
+    width: 170px;
+    height: 34px;
+    accessible-role: button;
+    accessible-label: @tr("Change the key {}", keys);
+    accessible-action-default => { root.waiting = true; catch.focus(); }
+    Rectangle {
+        border-radius: 6px;
+        background: touch.has-hover ? Look.raised-more : Look.raised;
+        border-width: root.waiting ? 2px : 0px;
+        border-color: Look.accent;
+    }
+    Words {
+        width: parent.width - 12px;
+        text: root.waiting ? @tr("Press a key") : root.keys == "" ? @tr("Choose a key") : root.keys;
+        color: root.waiting ? Look.accent-more : Look.text;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.waiting = true; catch.focus(); } }
+    catch := FocusScope {
+        focus-on-click: false;
+        width: 0px;
+        focus-changed-event => { if (!self.has-focus) { root.waiting = false; } }
+        key-pressed(e) => {
+            if (!root.waiting) {
+                if (e.text == Key-names.enter || e.text == " ") { root.waiting = true; return accept; }
+                return reject;
+            }
+            if (e.text == Key-names.escape) { root.waiting = false; return accept; }
+            if (Config.set-key(root.index, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { root.waiting = false; }
+            accept
+        }
+    }
+}
+
+// `Key` is also the name of a struct here.
+global Key-names { out property <string> enter: "\u{a}"; out property <string> escape: "\u{1b}"; }
+
+component KeyRow inherits Row {
+    in property <string> keys;
+    in property <int> index;
+    HorizontalLayout {
+        spacing: 10px;
+        KeyBox { keys: root.keys; index: root.index; }
+        Button { icon: @image-url("icons/close.svg"); label: @tr("Turn off this key"); enabled: root.keys != ""; clicked => { Config.clear-key(root.index); } }
+    }
+}
+
+component Names {
+    in property <[string]> names;
+    in property <string> add;
+    callback added;
+    callback removed(int);
+    VerticalLayout {
+        spacing: 6px;
+        for n[i] in root.names: Rectangle {
+            height: 36px;
+            border-radius: 6px;
+            background: Look.raised;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 4px;
+                Words { text: n; vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    Button { height: 28px; icon: @image-url("icons/close.svg"); label: @tr("Remove {}", n); clicked => { root.removed(i); } }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            Button { icon: @image-url("icons/plus.svg"); text: root.add; clicked => { root.added(); } }
+        }
+    }
+}
+
+component Heading inherits Words { color: Look.quiet; font-size: 12px; font-weight: 700; height: 34px; vertical-alignment: bottom; }
+
+export component SettingsPage {
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key-names.escape) { Config.leave(); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        Rectangle {
+            width: 230px;
+            background: Look.panel;
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 6px;
+                spacing: 2px;
+                alignment: start;
+                Heading { text: "  " + @tr("RECORDING"); }
+                SideItem { text: @tr("Clip keys"); chosen: Config.section == Section.hotkeys; clicked => { Config.section = Section.hotkeys; } }
+                SideItem { text: @tr("Recorder"); chosen: Config.section == Section.recording; clicked => { Config.section = Section.recording; } }
+                SideItem { text: @tr("Quality"); chosen: Config.section == Section.quality; clicked => { Config.section = Section.quality; } }
+                SideItem { text: @tr("Sound"); chosen: Config.section == Section.sound; clicked => { Config.section = Section.sound; } }
+                SideItem { text: @tr("Each game"); chosen: Config.section == Section.games; clicked => { Config.section = Section.games; } }
+                Heading { text: "  " + @tr("STORAGE"); }
+                SideItem { text: @tr("Clips folder"); chosen: Config.section == Section.storage; clicked => { Config.section = Section.storage; } }
+                Heading { text: "  " + @tr("APP"); }
+                SideItem { text: @tr("General"); chosen: Config.section == Section.general; clicked => { Config.section = Section.general; } }
+            }
+        }
+        scroll := ScrollView {
+            horizontal-stretch: 1;
+            content-width: self.width;
+            content-height: max(self.height, column.preferred-height);
+            property <length> side: max(24px, (self.width - 760px) / 2);
+            column := VerticalLayout {
+                width: scroll.width;
+                padding-left: scroll.side;
+                padding-right: scroll.side;
+                padding-top: 26px;
+                padding-bottom: 26px;
+                spacing: 16px;
+                alignment: start;
+                Words {
+                    font-size: 22px;
+                    font-weight: 700;
+                    text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Each game") : Config.section == Section.storage ? @tr("Clips folder") : @tr("General");
+                }
+                if Config.broken: Group {
+                    Row {
+                        title: @tr("The settings file has a mistake");
+                        about: @tr("Nothing here can change until it is fixed.");
+                        Button { text: @tr("Open the file"); main: true; clicked => { Config.open-file(); } }
+                    }
+                }
+                if Config.section == Section.hotkeys: Group {
+                    title: @tr("Keys that keep a clip");
+                    about: @tr("Press one in a game to keep what just happened. Each key can keep a different length.");
+                    for h[i] in Config.hotkeys: HorizontalLayout {
+                        spacing: 10px;
+                        Words { text: @tr("Keep a clip"); font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                        KeyBox { keys: h.keys; index: i; }
+                        Choose { pick: h.length; label: @tr("Clip length"); chosen(n) => { Config.set-length(i, n); } }
+                        Button { icon: @image-url("icons/close.svg"); label: @tr("Remove {}", h.keys); enabled: Config.hotkeys.length > 1; clicked => { Config.remove-hotkey(i); } }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Button { icon: @image-url("icons/plus.svg"); text: @tr("Add a key"); clicked => { Config.add-hotkey(); } }
+                    }
+                }
+                if Config.section == Section.hotkeys && Config.key-problem != "": Group {
+                    Words { text: Config.key-problem; color: Look.danger; wrap: word-wrap; }
+                }
+                if Config.section == Section.hotkeys: Group {
+                    title: @tr("Other keys");
+                    KeyRow { index: -1; keys: Config.long-key; title: @tr("Long recording"); about: @tr("Press once to start recording the whole game, and again to stop."); }
+                    KeyRow { index: -2; keys: Config.desktop-key; title: @tr("Record the desktop"); about: @tr("Press once to start and again to stop. Works without a game."); }
+                    KeyRow { index: -3; keys: Config.screenshot-key; title: @tr("Screenshot"); about: @tr("Of the game, or of the whole screen when there is no game."); }
+                }
+                if Config.section == Section.hotkeys: Group {
+                    Row {
+                        title: @tr("Keep recording after the key");
+                        about: @tr("Adds a little of what happens next to the end of the clip.");
+                        Choose { pick: Config.after; label: @tr("Keep recording after the key"); chosen(n) => { Config.set-after(n); } }
+                    }
+                }
+                if Config.section == Section.recording: Group {
+                    Row {
+                        title: @tr("Record games");
+                        about: @tr("Kept holds the last moments of your game, and only keeps them when you press the key.");
+                        Switch { on: Config.record; label: @tr("Record games"); toggled => { Config.set-record(!Config.record); } }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Record the screen when there is no game");
+                        about: @tr("Lets the key work on the desktop too. Uses a little more of your PC all the time.");
+                        Switch { on: Config.desktop; label: @tr("Record the screen when there is no game"); toggled => { Config.set-desktop(!Config.desktop); } }
+                    }
+                }
+                if Config.section == Section.recording: Group {
+                    title: @tr("Games Kept does not find");
+                    about: @tr("Games from Steam and other stores are found by themselves. Add any other here.");
+                    Names { names: Config.extra-games; add: @tr("Add a game"); added => { Config.add-game(); } removed(i) => { Config.remove-game(i); } }
+                }
+                if Config.section == Section.quality: Group {
+                    title: @tr("Recording quality");
+                    about: @tr("For new clips. Every choice plays on any phone, computer or website.");
+                    for p in [Preset.featherweight, Preset.sweet-spot, Preset.showpiece, Preset.no-limits]: PresetCard {
+                        preset: p;
+                        chosen: Config.preset == p;
+                        clicked => { Config.set-preset(p); }
+                    }
+                }
+                if Config.section == Section.quality: Group {
+                    title: @tr("By hand");
+                    about: @tr("You can leave these as they are.");
+                    Row {
+                        title: @tr("Picture size");
+                        about: @tr("Smaller games and screens keep their own size.");
+                        Choose { pick: Config.height; label: @tr("Picture size"); chosen(n) => { Config.set-height(n); } }
+                    }
+                    Row {
+                        title: @tr("Pictures per second");
+                        Choose { pick: Config.fps; label: @tr("Pictures per second"); chosen(n) => { Config.set-fps(n); } }
+                    }
+                    Row {
+                        title: @tr("Fixed bitrate");
+                        about: @tr("Replaces the four choices above. Choose one of them to go back.");
+                        Choose { pick: Config.bitrate; label: @tr("Fixed bitrate"); chosen(n) => { Config.set-bitrate(n); } }
+                    }
+                }
+                if Config.section == Section.sound: Group {
+                    Row {
+                        title: @tr("Record the microphone");
+                        about: @tr("On its own track, so you can turn it off in any clip later.");
+                        Switch { on: Config.microphone-on; label: @tr("Record the microphone"); toggled => { Config.set-microphone-on(!Config.microphone-on); } }
+                    }
+                    if Config.microphone-on: Row {
+                        title: @tr("Microphone");
+                        Choose { width: 300px; pick: Config.microphone; label: @tr("Microphone"); chosen(n) => { Config.set-microphone(n); } }
+                    }
+                    if Config.microphone-on: Row {
+                        title: @tr("Same voice in both ears");
+                        about: @tr("Turn this off only for a stereo microphone.");
+                        Switch { on: Config.mono; label: @tr("Same voice in both ears"); toggled => { Config.set-mono(!Config.mono); } }
+                    }
+                }
+                if Config.section == Section.sound: Group {
+                    title: @tr("Voice chat apps");
+                    about: @tr("Heard in new clips together with the game. Other apps are recorded too, but start turned off.");
+                    Names { names: Config.voice-apps; add: @tr("Add an app"); added => { Config.add-voice(); } removed(i) => { Config.remove-voice(i); } }
+                }
+                if Config.section == Section.sound: Group {
+                    title: @tr("Apps that are never recorded");
+                    about: @tr("Their sound never reaches a clip, not even on a track of its own.");
+                    Names { names: Config.never-record; add: @tr("Add an app"); added => { Config.add-never(); } removed(i) => { Config.remove-never(i); } }
+                }
+                if Config.section == Section.games: Group {
+                    title: @tr("Each game");
+                    about: @tr("Games appear here once they have a clip. The length is for your first key.");
+                    for g in Config.games: HorizontalLayout {
+                        spacing: 14px;
+                        Words { text: g.name; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                        Choose { pick: g.length; label: @tr("Clip length"); enabled: g.on; chosen(n) => { Config.set-game-length(g.name, n); } }
+                        VerticalLayout {
+                            alignment: center;
+                            Switch { on: g.on; label: @tr("Record {}", g.name); toggled => { Config.set-game(g.name, !g.on); } }
+                        }
+                    }
+                    if Config.games.length == 0: Words { text: @tr("No clips yet"); color: Look.quiet; }
+                }
+                if Config.section == Section.storage: Group {
+                    Row {
+                        title: @tr("Where clips are saved");
+                        about: Config.folder;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: @tr("Open folder"); clicked => { Config.open-folder(); } }
+                            Button { text: @tr("Change"); main: true; clicked => { Config.change-folder(); } }
+                        }
+                    }
+                    Words { text: @tr("Clips take up {}. Clips you already have stay where they are when you change the folder.", Config.space); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+                }
+                if Config.section == Section.general: Group {
+                    Row {
+                        title: @tr("Language");
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Button { text: @tr("Same as Windows"); chosen: Config.language == 0; clicked => { Config.set-language(0); } }
+                            Button { text: "English"; chosen: Config.language == 1; clicked => { Config.set-language(1); } }
+                            Button { text: "Español"; chosen: Config.language == 2; clicked => { Config.set-language(2); } }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Start with Windows");
+                        about: @tr("The recorder starts quietly beside the clock.");
+                        Switch { on: Config.start-with-windows; label: @tr("Start with Windows"); toggled => { Config.set-start(!Config.start-with-windows); } }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Settings file");
+                        about: @tr("For changing everything by hand.");
+                        Button { text: @tr("Open the file"); clicked => { Config.open-file(); } }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,54 @@
+<img src="crates/kept-recorder/assets/logo.svg" width="72" alt="">
+
+# Kept
+
+Game clips where you choose what's heard. Kept runs in the tray, keeps the last moments of your game, and saves them when you press a key. Every app gets its own sound track, so you can mute Spotify or keep only the game and Discord after the clip is saved.
+
+It is free and open source, and made to use as little of your PC as possible. It is in early development: Windows only, and there is no installer yet.
+
+## What works
+
+- Finds games from Steam, Epic, Riot, GOG, EA, Ubisoft and Xbox, games Windows already knows, and most others. You can add or turn off any game.
+- F8 saves the last 30 seconds. Keys and lengths can be changed, from 15 seconds to 20 minutes.
+- Long recordings of a whole game (Ctrl+F8), desktop recordings (Alt+F8) and screenshots (Shift+F8).
+- A separate track for each app with sound, up to 16, plus the microphone.
+- A library with trimming, a volume for each app, favorites and export.
+- Four quality presets. Clips are H.264 in MP4, so they play everywhere. The graphics chip does the encoding.
+- English and Spanish.
+
+## Not yet
+
+- Automatic clips, sharing and cloud storage.
+- Linux and macOS.
+
+Discord sends everyone in a call as one sound, so Kept can't separate the people in it.
+
+## What is where
+
+- `crates/kept-core`: everything that is the same on every system, such as the clip files, the buffer and the settings.
+- `crates/kept-platform`: recording, sound and encoding. Each system gets its own folder in `src`. Only `windows` exists so far.
+- `crates/kept-recorder`: the program in the tray.
+- `crates/kept-library`: the window.
+- `website`: [the website](https://gitzetazero.github.io/kept/).
+
+## Build on Windows
+
+1. Install Rust.
+2. With the GNU toolchain, run `powershell -ExecutionPolicy Bypass -File scripts/setup-toolchain.ps1` once. The MSVC toolchain does not need it.
+3. Run `cargo build --release`.
+
+Start `target/release/kept.exe` to record and `target/release/kept-library.exe` to see your clips. They are saved in `Videos\Kept`.
+
+Tests need FFmpeg on the path. The ones that record the real screen and sound are off by default: `cargo test -p kept-platform -- --ignored --test-threads=1`.
+
+[Measurements](docs/measurements.md) has the memory and processor use.
+
+## License
+
+Copyright (C) 2026-2027 gitzetazero
+
+[GPL-3.0-or-later](LICENSE). You can use, change and share Kept. If you share a changed version, its source must be public under the same license and keep this copyright notice.
+
+The license covers the code, not the name "Kept" or its logo. Please give your own version another name and logo.
+
+The window is made with [Slint](https://slint.dev).

@@ -1,0 +1,298 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Look, Words, Button } from "parts.slint";
+
+export struct Card {
+    file: string,
+    title: string,
+    game: string,
+    time: string,
+    size: string,
+    length: string,
+    favorite: bool,
+    thumb: image,
+    loaded: bool,
+}
+
+export struct Game { name: string, count: int }
+
+export enum Show { all, favorites }
+
+export global Library {
+    in property <[Card]> cards;
+    in property <[Game]> games;
+    in property <int> total;
+    in property <Show> show: Show.all;
+    // Empty for every game.
+    in property <string> game;
+    in-out property <string> search;
+    in property <string> hotkey;
+    in property <int> seconds;
+    callback choose(Show);
+    callback choose-game(string);
+    callback searched(string);
+    callback wanted(string);
+    callback open(string);
+    callback favorite(string);
+    callback open-folder();
+}
+
+// A picture with its name below, as wide as the bar.
+component SideItem {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked;
+    height: 62px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: keys;
+    Rectangle {
+        border-radius: 10px;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Look.text;
+        background: root.chosen ? Look.raised-more : touch.has-hover ? Look.raised : transparent;
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 5px;
+        HorizontalLayout {
+            alignment: center;
+            Image { source: root.icon; width: 23px; height: 23px; colorize: root.chosen ? Look.accent-more : touch.has-hover ? Look.text : Look.quiet; }
+        }
+        Words { text: root.text; font-size: 11px; horizontal-alignment: center; color: root.chosen ? Look.text : Look.quiet; font-weight: root.chosen ? 600 : 400; overflow: elide; }
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Side inherits Rectangle {
+    callback open-settings;
+    callback open-screenshots;
+    width: 88px;
+    background: Look.panel;
+    VerticalLayout {
+        padding: 6px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 6px;
+        SideItem { icon: @image-url("icons/clips.svg"); text: @tr("Clips"); chosen: Library.show == Show.all; clicked => { Library.choose(Show.all); } }
+        SideItem { icon: @image-url("icons/star.svg"); text: @tr("Favorites"); chosen: Library.show == Show.favorites; clicked => { Library.choose(Show.favorites); } }
+        SideItem { icon: @image-url("icons/camera.svg"); text: @tr("Screenshots"); clicked => { root.open-screenshots(); } }
+        Rectangle { vertical-stretch: 1; }
+        SideItem { icon: @image-url("icons/gear.svg"); text: @tr("Settings"); clicked => { root.open-settings(); } }
+    }
+}
+
+component GameChip inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> chosen;
+    callback clicked;
+    height: 34px;
+    border-radius: 17px;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Look.accent : Look.line;
+    background: touch.has-hover ? Look.raised-more : Look.raised;
+    accessible-role: button;
+    accessible-label: text + ", " + count;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; font-weight: root.chosen ? 600 : 400; }
+        Words { text: root.count; color: Look.quiet; font-size: 12px; vertical-alignment: center; horizontal-stretch: 0; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// Which game's clips are shown.
+component GameFilter inherits Rectangle {
+    height: 34px;
+    border-radius: 6px;
+    background: touch.has-hover ? Look.raised-more : Look.raised;
+    border-width: Library.game != "" ? 1px : 0px;
+    border-color: Look.accent;
+    property <string> shown: Library.game == "" ? @tr("All games") : Library.game;
+    accessible-role: button;
+    accessible-label: @tr("Game") + ": " + shown;
+    accessible-action-default => { menu.show(); }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Image { width: 18px; height: 18px; source: @image-url("icons/pad.svg"); colorize: Library.game != "" ? Look.accent-more : Look.quiet; } }
+        Words { text: root.shown; max-width: 170px; overflow: elide; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Image { width: 14px; height: 14px; source: @image-url("icons/down.svg"); colorize: Look.quiet; } }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
+    menu := PopupWindow {
+        property <int> rows: ceil((Library.games.length + 1) / 2);
+        x: 0;
+        y: 40px;
+        width: 420px;
+        height: min(self.rows, 6) * 42px + 16px;
+        Rectangle {
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Look.line;
+            background: Look.panel;
+            ScrollView {
+                x: 4px;
+                y: 4px;
+                width: parent.width - 8px;
+                height: parent.height - 8px;
+                content-width: self.width;
+                content-height: menu.rows * 42px + 8px;
+                GameChip {
+                    x: 8px;
+                    y: 8px;
+                    width: 190px;
+                    text: @tr("All games");
+                    count: Library.total;
+                    chosen: Library.game == "";
+                    clicked => { Library.choose-game(""); }
+                }
+                for g[n] in Library.games: GameChip {
+                    x: 8px + mod(n + 1, 2) * 198px;
+                    y: 8px + floor((n + 1) / 2) * 42px;
+                    width: 190px;
+                    text: g.name;
+                    count: g.count;
+                    chosen: Library.game == g.name;
+                    clicked => { Library.choose-game(g.name); }
+                }
+            }
+        }
+    }
+}
+
+component CardView {
+    in property <Card> card;
+    init => { Library.wanted(card.file); }
+    accessible-role: button;
+    accessible-label: card.title + ", " + card.time + ", " + card.length;
+    accessible-action-default => { Library.open(card.file); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { Library.open(root.card.file); } }
+    VerticalLayout {
+        spacing: 6px;
+        picture := Rectangle {
+            height: self.width * 9 / 16;
+            background: Look.panel;
+            if root.card.loaded: Image { width: 100%; height: 100%; source: root.card.thumb; image-fit: contain; }
+            if root.card.length != "": Rectangle {
+                x: parent.width - self.width - 6px;
+                y: parent.height - self.height - 6px;
+                width: length-text.preferred-width + 12px;
+                height: 20px;
+                border-radius: 4px;
+                background: #000000C0;
+                length-text := Words { text: root.card.length; font-size: 12px; }
+            }
+            Rectangle { border-width: touch.has-hover || star.has-hover ? 2px : 0px; border-color: Look.accent; }
+            if touch.has-hover || star.has-hover || root.card.favorite: Rectangle {
+                x: parent.width - 34px;
+                y: 6px;
+                width: 28px;
+                height: 28px;
+                border-radius: 14px;
+                background: #000000A0;
+                Image {
+                    width: 16px;
+                    height: 16px;
+                    source: root.card.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg");
+                    colorize: root.card.favorite ? Look.accent-more : Look.text;
+                }
+            }
+            star := TouchArea {
+                x: parent.width - 38px;
+                y: 2px;
+                width: 36px;
+                height: 36px;
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: @tr("Favorite");
+                accessible-checkable: true;
+                accessible-checked: root.card.favorite;
+                accessible-action-default => { Library.favorite(root.card.file); }
+                clicked => { Library.favorite(root.card.file); }
+            }
+        }
+        Words { text: root.card.title; font-weight: 600; }
+        HorizontalLayout {
+            Words { text: root.card.time; color: Look.quiet; font-size: 12px; horizontal-stretch: 1; }
+            Words { text: root.card.size; color: Look.quiet; font-size: 12px; horizontal-stretch: 0; }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+}
+
+export component LibraryPage {
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 18px;
+            padding-bottom: 12px;
+            spacing: 14px;
+            Words {
+                text: Library.show == Show.all ? @tr("Clips") : @tr("Favorites");
+                font-size: 22px;
+                font-weight: 700;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+            }
+            GameFilter { }
+            Words { text: Library.cards.length == 1 ? @tr("1 clip") : @tr("{} clips", Library.cards.length); color: Look.quiet; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+            LineEdit {
+                width: 220px;
+                height: 34px;
+                placeholder-text: @tr("Search clips");
+                text <=> Library.search;
+                edited(t) => { Library.searched(t); }
+            }
+            Button { icon: @image-url("icons/folder.svg"); text: @tr("Open folder"); clicked => { Library.open-folder(); } }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            grid := ScrollView {
+                property <int> columns: max(1, floor((self.width - 36px + 16px) / 246px));
+                property <length> card-width: (self.width - 36px - (columns - 1) * 16px) / columns;
+                property <length> card-height: card-width * 9 / 16 + 62px;
+                content-width: self.width;
+                content-height: ceil(Library.cards.length / columns) * (card-height + 10px) + 18px;
+                // Only the cards on screen exist, so a long list costs no more than a short one.
+                for card[i] in Library.cards: Rectangle {
+                    x: 18px + mod(i, grid.columns) * (grid.card-width + 16px);
+                    y: floor(i / grid.columns) * (grid.card-height + 10px);
+                    width: grid.card-width;
+                    height: grid.card-height;
+                    if self.y + self.height > -grid.content-y && self.y < -grid.content-y + grid.height: CardView {
+                        width: 100%;
+                        height: 100%;
+                        card: card;
+                    }
+                }
+            }
+            if Library.cards.length == 0: VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                Words {
+                    horizontal-alignment: center;
+                    font-size: 18px;
+                    font-weight: 600;
+                    text: Library.total == 0 ? @tr("No clips yet") : Library.show == Show.favorites && Library.search == "" && Library.game == "" ? @tr("No favorites yet") : @tr("No clips match");
+                }
+                if Library.total == 0: Words {
+                    horizontal-alignment: center;
+                    color: Look.quiet;
+                    text: @tr("Play a game and press {} to keep the last {} seconds.", Library.hotkey, Library.seconds);
+                }
+            }
+        }
+    }
+}

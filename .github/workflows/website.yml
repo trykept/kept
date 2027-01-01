@@ -1,0 +1,22 @@
+# GitHub Pages serves the gh-pages branch. This puts the website folder there when it changes.
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: [website/**, .github/workflows/website.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: website
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch --depth 1 origin gh-pages
+          site=$(git rev-parse HEAD:website)
+          if [ "$site" = "$(git rev-parse FETCH_HEAD^{tree})" ]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git push origin "$(git commit-tree "$site" -p FETCH_HEAD -m "Publish the website"):refs/heads/gh-pages"

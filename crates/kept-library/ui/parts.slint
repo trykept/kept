@@ -1,0 +1,229 @@
+// The small pieces that every screen uses.
+
+export global Look {
+    out property <color> back: #0E0F12;
+    out property <color> panel: #17191E;
+    out property <color> raised: #23262D;
+    out property <color> raised-more: #2E323B;
+    out property <color> line: #2A2D35;
+    out property <color> text: #ECEAE4;
+    out property <color> quiet: #9C9A94;
+    out property <color> accent: #7F77DD;
+    out property <color> accent-more: #938CE6;
+    out property <color> danger: #E0736B;
+
+    public pure function time(seconds: float) -> string {
+        floor(seconds / 60) + ":" + (mod(floor(seconds), 60) < 10 ? "0" : "") + mod(floor(seconds), 60)
+    }
+}
+
+export component Words inherits Text {
+    color: Look.text;
+    font-size: 14px;
+    overflow: elide;
+}
+
+export component Button {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> main;
+    in property <bool> chosen;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+    // Read aloud instead of the text, for buttons with only an icon.
+    in property <string> label: text;
+    callback clicked;
+    property <bool> has-icon: icon.width > 0;
+
+    height: 34px;
+    min-width: max(34px, row.preferred-width);
+    horizontal-stretch: 0;
+    opacity: enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: keys;
+
+    Rectangle {
+        border-radius: 6px;
+        border-width: root.chosen || keys.has-focus ? 2px : 0px;
+        border-color: keys.has-focus ? Look.text : Look.accent;
+        background: root.main ? (touch.has-hover && root.enabled ? Look.accent-more : Look.accent)
+            : touch.has-hover && root.enabled ? Look.raised-more : Look.raised;
+    }
+
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding-left: root.text == "" ? 8px : 14px;
+        padding-right: self.padding-left;
+        if root.has-icon: Image {
+            source: root.icon;
+            width: 18px;
+            colorize: words-color;
+            vertical-alignment: center;
+            image-fit: contain;
+        }
+        if root.text != "": Words {
+            text: root.text;
+            color: words-color;
+            vertical-alignment: center;
+            font-weight: root.main ? 600 : 400;
+        }
+    }
+    property <color> words-color: root.main ? #14121F : root.danger ? Look.danger : Look.text;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        width: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+export component Switch {
+    in property <bool> on;
+    in property <string> label;
+    callback toggled;
+    width: 40px;
+    height: 22px;
+    accessible-role: switch;
+    accessible-label: label;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { root.toggled(); }
+    forward-focus: keys;
+    Rectangle {
+        border-radius: 11px;
+        background: root.on ? Look.accent : Look.raised-more;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Look.text;
+    }
+    Rectangle {
+        x: root.on ? 21px : 3px;
+        y: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.on ? #14121F : Look.quiet;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    keys := FocusScope {
+        focus-on-click: false;
+        width: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// A volume from 0 to 150 percent.
+export component Volume {
+    in property <int> value;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback changed-to(int);
+    property <length> reach: root.width - 14px;
+    min-width: 110px;
+    height: 22px;
+    opacity: enabled ? 1 : 0.4;
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 150;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.changed-to(min(150, root.value + 5)); }
+    accessible-action-decrement => { root.changed-to(max(0, root.value - 5)); }
+    accessible-action-set-value(v) => { if (v.is-float()) { root.changed-to(round(clamp(v.to-float(), 0, 150))); } }
+    forward-focus: keys;
+    Rectangle { y: 9px; height: 4px; border-radius: 2px; background: Look.raised-more; }
+    Rectangle { x: 0px; y: 9px; height: 4px; border-radius: 2px; width: knob.x + 7px; background: Look.accent; }
+    // Where the recorded volume is.
+    Rectangle { x: 7px + root.reach * (100 / 150); y: 5px; width: 1px; height: 12px; background: Look.quiet; }
+    knob := Rectangle {
+        x: root.reach * min(1, root.value / 150);
+        y: 4px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Look.text;
+        border-width: keys.has-focus ? 3px : 0px;
+        border-color: Look.accent;
+    }
+    touch := TouchArea {
+        function go() {
+            // Sticks to 100, the volume it was recorded at.
+            root.changed-to(
+                abs(clamp((self.mouse-x - 7px) / root.reach, 0, 1) * 150 - 100) < 4 ? 100
+                : round(clamp((self.mouse-x - 7px) / root.reach, 0, 1) * 150));
+        }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.go(); } }
+        moved => { self.go(); }
+        double-clicked => { root.changed-to(100); }
+    }
+    keys := FocusScope {
+        focus-on-click: false;
+        width: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.changed-to(max(0, root.value - 5)); return accept; }
+            if (e.text == Key.RightArrow) { root.changed-to(min(150, root.value + 5)); return accept; }
+            reject
+        }
+    }
+}
+
+// A box over everything else. Clicking outside closes it.
+export component Sheet {
+    in property <string> title;
+    in property <length> box-width: 440px;
+    callback closed;
+    width: 100%;
+    height: 100%;
+    Rectangle {
+        background: #000000B0;
+        TouchArea { clicked => { root.closed(); } }
+        // A layout, since the height depends on how the texts break into lines.
+        VerticalLayout { alignment: center; HorizontalLayout { alignment: center; Rectangle {
+            width: min(root.box-width, root.width - 40px);
+            background: Look.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Look.line;
+            TouchArea { }
+            VerticalLayout {
+                padding: 22px;
+                spacing: 14px;
+                Words { text: root.title; font-size: 19px; font-weight: 600; wrap: word-wrap; }
+                @children
+            }
+        } } }
+    }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.closed(); return accept; }
+            reject
+        }
+    }
+}

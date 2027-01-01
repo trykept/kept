@@ -1,0 +1,66 @@
+import { Look, Words } from "parts.slint";
+
+export enum Preset { featherweight, sweet-spot, showpiece, no-limits, custom }
+
+export component PresetCard {
+    in property <Preset> preset;
+    in property <bool> chosen;
+    callback clicked;
+    height: 78px;
+    accessible-role: button;
+    accessible-label: name.text + ". " + about.text + ". " + size.text;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: 8px;
+        background: touch.has-hover ? Look.raised-more : Look.raised;
+        border-width: root.chosen ? 2px : 0px;
+        border-color: Look.accent;
+    }
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            spacing: 10px;
+            name := Words {
+                text: Presets.name(root.preset);
+                font-size: 16px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            if root.preset == Preset.sweet-spot: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    height: 20px;
+                    border-radius: 4px;
+                    background: Look.accent;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Words { text: @tr("Recommended"); color: #14121F; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            size := Words { text: @tr("about {} MB for 30 s", Presets.size(root.preset)); color: Look.quiet; font-size: 12px; vertical-alignment: center; }
+        }
+        about := Words { text: Presets.about(root.preset); color: Look.quiet; font-size: 13px; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export global Presets {
+    public pure function name(p: Preset) -> string {
+        p == Preset.featherweight ? @tr("Featherweight") : p == Preset.sweet-spot ? @tr("Sweet Spot") : p == Preset.showpiece ? @tr("Showpiece") : p == Preset.no-limits ? @tr("No Limits") : @tr("Custom")
+    }
+    public pure function about(p: Preset) -> string {
+        p == Preset.featherweight ? @tr("The smallest files that still look good") : p == Preset.sweet-spot ? @tr("Great quality in small files") : p == Preset.showpiece ? @tr("Even sharper, in medium files") : @tr("The best quality, whatever the size")
+    }
+    // Measured with a 1080p game at 60 pictures a second.
+    public pure function size(p: Preset) -> int {
+        p == Preset.featherweight ? 20 : p == Preset.sweet-spot ? 30 : p == Preset.showpiece ? 40 : 55
+    }
+}

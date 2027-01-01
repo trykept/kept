@@ -1,0 +1,143 @@
+import { LineEdit } from "std-widgets.slint";
+import { Look, Words, Button, Sheet } from "parts.slint";
+import { Library, Show, Card, Game, Side, LibraryPage } from "library.slint";
+import { Top, TopBar, Recorder } from "top.slint";
+import { Preset, Presets, PresetCard } from "presets.slint";
+import { Config, SettingsPage, Section, Pick, Key, GameRow } from "settings.slint";
+import { Editor, EditorPage, Sound, Source, Choice, ChoiceKind, Work } from "editor.slint";
+
+export { Preset, Config, Section, Pick, Key, GameRow, Top, Recorder, Library, Show, Card, Game, Editor, Sound, Source, Choice, ChoiceKind, Work }
+
+export enum Ask { none, smaller, delete, leave, name }
+export enum Notice { none, saved, exported, smaller, no-gain, deleted, failed, settings-broken, library-broken, cannot-open }
+
+export component Main inherits Window {
+    title: "Kept";
+    no-frame: true;
+    resize-border-width: self.maximized ? 0px : 5px;
+    icon: @image-url("icons/logo.svg");
+    preferred-width: 1120px;
+    preferred-height: 740px;
+    min-width: 860px;
+    min-height: 600px;
+    background: Look.back;
+    default-font-size: 14px;
+
+    in property <bool> editing;
+    in property <bool> settings;
+    in-out property <Ask> box: Ask.none;
+    in property <Notice> notice: Notice.none;
+    in property <string> detail;
+    callback open-settings(Section);
+    callback open-screenshots();
+    callback make-smaller(Preset);
+    callback delete();
+    callback leave(bool);
+    callback name-choice(string);
+    callback show-result();
+    callback hide-notice();
+    callback quit();
+
+    VerticalLayout {
+    TopBar {
+        quality: Presets.name(Config.preset);
+        recommended: Config.preset == Preset.sweet-spot;
+        editing: root.editing || root.settings;
+        maximized: root.maximized;
+        open-quality => { root.open-settings(Section.quality); }
+        minimize => { root.minimized = true; }
+        maximize => { root.maximized = !root.maximized; }
+        close => { root.quit(); }
+    }
+    HorizontalLayout {
+        if root.settings: SettingsPage { horizontal-stretch: 1; }
+        if !root.editing && !root.settings: Side { open-settings => { root.open-settings(Config.section); } open-screenshots => { root.open-screenshots(); } }
+        if !root.editing && !root.settings: LibraryPage { horizontal-stretch: 1; }
+        if root.editing && !root.settings: page := EditorPage {
+            init => { self.focus(); }
+            ask-delete => { root.box = Ask.delete; }
+            ask-smaller => { root.box = Ask.smaller; }
+            ask-name => { root.box = Ask.name; }
+        }
+    }
+    }
+
+    if root.notice != Notice.none: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 54px;
+        width: min(row.preferred-width, parent.width - 40px);
+        height: 50px;
+        border-radius: 8px;
+        background: Look.raised-more;
+        border-width: 1px;
+        border-color: root.notice == Notice.failed || root.notice == Notice.settings-broken || root.notice == Notice.cannot-open ? Look.danger : Look.line;
+        row := HorizontalLayout {
+            padding: 8px;
+            padding-left: 16px;
+            spacing: 12px;
+            Words {
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                text: root.notice == Notice.saved ? @tr("Saved") :
+                    root.notice == Notice.exported ? @tr("Exported, ready to share") :
+                    root.notice == Notice.smaller ? @tr("Now smaller: {}. The original is in the Recycle Bin.", root.detail) :
+                    root.notice == Notice.no-gain ? @tr("This clip is already about as small as that quality allows.") :
+                    root.notice == Notice.deleted ? @tr("Moved to the Recycle Bin") :
+                    root.notice == Notice.settings-broken ? @tr("The settings file has a mistake. Fix it before changing anything here.") :
+                    root.notice == Notice.library-broken ? @tr("Favorites and titles could not be read. The old file was kept as library.broken.json.") :
+                    root.notice == Notice.cannot-open ? @tr("This clip cannot be opened: {}", root.detail) :
+                    @tr("That did not work: {}", root.detail);
+            }
+            if root.notice == Notice.exported: Button { text: @tr("Show in folder"); main: true; clicked => { root.show-result(); } }
+            Button { icon: @image-url("icons/close.svg"); label: @tr("Close"); clicked => { root.hide-notice(); } }
+        }
+    }
+
+    if root.box == Ask.smaller: Sheet {
+        title: @tr("Make this clip smaller");
+        box-width: 520px;
+        closed => { root.box = Ask.none; }
+        Words { text: @tr("The original goes to the Recycle Bin."); color: Look.quiet; wrap: word-wrap; }
+        for p in [Preset.featherweight, Preset.sweet-spot, Preset.showpiece]: PresetCard {
+            preset: p;
+            clicked => { root.box = Ask.none; root.make-smaller(p); }
+        }
+    }
+    if root.box == Ask.delete: Sheet {
+        title: @tr("Delete this clip?");
+        closed => { root.box = Ask.none; }
+        Words { text: @tr("It goes to the Recycle Bin, so you can still get it back."); color: Look.quiet; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: @tr("Cancel"); clicked => { root.box = Ask.none; } }
+            Button { text: @tr("Delete"); danger: true; clicked => { root.box = Ask.none; root.delete(); } }
+        }
+    }
+    if root.box == Ask.leave: Sheet {
+        title: @tr("Save your changes?");
+        closed => { root.box = Ask.none; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: @tr("Cancel"); clicked => { root.box = Ask.none; } }
+            Button { text: @tr("Don't save"); clicked => { root.box = Ask.none; root.leave(false); } }
+            Button { text: @tr("Save"); main: true; clicked => { root.box = Ask.none; root.leave(true); } }
+        }
+    }
+    if root.box == Ask.name: Sheet {
+        title: @tr("Save these sounds as a choice");
+        closed => { root.box = Ask.none; }
+        Words { text: @tr("You can use it in any other clip with one click."); color: Look.quiet; wrap: word-wrap; }
+        name-edit := LineEdit {
+            placeholder-text: @tr("Name");
+            accepted(t) => { root.box = Ask.none; root.name-choice(t); }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: @tr("Cancel"); clicked => { root.box = Ask.none; } }
+            Button { text: @tr("Save"); main: true; clicked => { root.box = Ask.none; root.name-choice(name-edit.text); } }
+        }
+    }
+}

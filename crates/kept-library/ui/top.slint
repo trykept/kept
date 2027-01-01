@@ -1,0 +1,185 @@
+// The window's own title bar: where you are, what the recorder is doing, and the clip key.
+import { Look, Words, Button } from "parts.slint";
+
+export enum Recorder { stopped, off, waiting, starting, recording, problem }
+
+export global Top {
+    in property <Recorder> recorder: Recorder.stopped;
+    in property <string> game;
+    in property <[string]> keys;
+    in property <int> seconds;
+    // Empty when turned off.
+    in property <string> long-key;
+    in property <string> desktop-key;
+    in property <string> screenshot-key;
+    in property <bool> long;
+    in property <bool> desktop;
+    in property <bool> can-go-on;
+    callback back();
+    callback go-on();
+    callback start-recorder();
+}
+
+component Arrow {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled;
+    callback clicked;
+    width: 34px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    Rectangle {
+        height: 34px;
+        border-radius: 6px;
+        background: touch.has-hover && root.enabled ? Look.raised : transparent;
+        Image { width: 18px; height: 18px; source: root.icon; colorize: root.enabled ? Look.text : #55575F; }
+        touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+component WindowButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> closes;
+    callback clicked;
+    width: 46px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    background: touch.has-hover ? (closes ? #C4372C : Look.raised-more) : transparent;
+    Image { width: 20px; height: 20px; source: root.icon; colorize: Look.text; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component KeyCap inherits Rectangle {
+    in property <string> text;
+    min-width: max(30px, cap.preferred-width + 16px);
+    height: 28px;
+    border-radius: 6px;
+    background: Look.raised;
+    border-width: 1px;
+    border-color: Look.raised-more;
+    cap := Words { text: root.text; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// Something else a key does: a picture of it, and the key. Red while it goes on.
+component Action inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> key;
+    in property <string> label;
+    in property <bool> active;
+    spacing: 5px;
+    accessible-role: text;
+    accessible-label: label + ": " + key;
+    VerticalLayout {
+        alignment: center;
+        Image { width: 18px; height: 18px; source: root.icon; colorize: root.active ? Look.danger : Look.quiet; }
+    }
+    VerticalLayout { alignment: center; KeyCap { text: root.key; } }
+}
+
+export component TopBar inherits Rectangle {
+    in property <string> quality;
+    // The quality in use is the usual one.
+    in property <bool> recommended;
+    in property <bool> editing;
+    in property <bool> maximized;
+    callback open-quality();
+    callback minimize();
+    callback maximize();
+    callback close();
+    height: 52px;
+    background: Look.panel;
+
+    WindowMoveArea {
+        // Dragging from any empty place moves the window, as in every other program.
+        TouchArea {
+            double-clicked => { root.maximize(); }
+        }
+    }
+    HorizontalLayout {
+        // Outside the bar's own size, which the things below look at.
+        x: 0;
+        width: 100%;
+        padding-left: 18px;
+        spacing: 6px;
+        Image { source: @image-url("icons/logo.svg"); width: 24px; image-fit: contain; accessible-role: image; accessible-label: "Kept"; }
+        Rectangle { width: 8px; }
+        Arrow { icon: @image-url("icons/left.svg"); label: @tr("Back"); enabled: root.editing; clicked => { Top.back(); } }
+        Arrow { icon: @image-url("icons/right.svg"); label: @tr("Forward"); enabled: !root.editing && Top.can-go-on; clicked => { Top.go-on(); } }
+        Rectangle { width: 10px; }
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 20px;
+                height: 20px;
+                source: @image-url("icons/pad.svg");
+                colorize: Top.recorder == Recorder.recording ? #6FBF8B : Top.recorder == Recorder.problem ? Look.danger : Look.quiet;
+            }
+        }
+        Words {
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+            max-width: 200px;
+            overflow: elide;
+            color: Top.recorder == Recorder.recording ? Look.text : Top.recorder == Recorder.problem ? Look.danger : Look.quiet;
+            text: Top.recorder == Recorder.recording ? @tr("Recording {}", Top.game)
+                : Top.recorder == Recorder.starting ? @tr("Starting {}", Top.game)
+                : Top.recorder == Recorder.problem ? @tr("Cannot record {}", Top.game)
+                : Top.recorder == Recorder.waiting ? @tr("Waiting for a game")
+                : Top.recorder == Recorder.off ? @tr("Recording is off")
+                : @tr("Recorder stopped");
+        }
+        if Top.recorder == Recorder.stopped: VerticalLayout {
+            padding-left: 8px;
+            alignment: center;
+            Button { height: 30px; text: @tr("Start it"); main: true; clicked => { Top.start-recorder(); } }
+        }
+        if Top.recorder != Recorder.stopped && Top.recorder != Recorder.off: HorizontalLayout {
+            padding-left: 10px;
+            spacing: 6px;
+            for k in Top.keys: VerticalLayout { alignment: center; KeyCap { text: k; } }
+            if root.width > 1000px: Words { text: @tr("Clip {} s", Top.seconds); color: Look.quiet; vertical-alignment: center; }
+        }
+        if Top.recorder != Recorder.stopped: HorizontalLayout {
+            padding-left: 8px;
+            spacing: 12px;
+            if Top.long-key != "": Action { icon: @image-url("icons/long.svg"); key: Top.long-key; label: @tr("Long recording"); active: Top.long; }
+            if Top.desktop-key != "": Action { icon: @image-url("icons/screen.svg"); key: Top.desktop-key; label: @tr("Record the desktop"); active: Top.desktop; }
+            if Top.screenshot-key != "": Action { icon: @image-url("icons/camera.svg"); key: Top.screenshot-key; label: @tr("Screenshot"); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Rectangle { width: 4px; }
+        VerticalLayout {
+            alignment: center;
+            pill := Rectangle {
+                height: 32px;
+                border-radius: 16px;
+                border-width: 1px;
+                border-color: Look.accent;
+                background: pill-touch.has-hover ? Look.accent.with-alpha(0.35) : Look.accent.with-alpha(0.18);
+                accessible-role: button;
+                accessible-label: @tr("Recording quality") + ": " + root.quality + (root.recommended ? ", " + @tr("Recommended") : "");
+                accessible-action-default => { root.open-quality(); }
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    spacing: 6px;
+                    name := Words { min-width: name.preferred-width; text: root.quality; font-size: 13px; font-weight: 700; vertical-alignment: center; }
+                    if root.recommended: mark := Words { min-width: mark.preferred-width; text: root.width > 1000px ? "★ " + @tr("Recommended") : "★"; font-size: 12px; color: Look.accent-more; vertical-alignment: center; }
+                }
+                pill-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open-quality(); } }
+            }
+        }
+        Rectangle { width: 6px; }
+        VerticalLayout { alignment: center; Rectangle { width: 1px; height: 26px; background: Look.raised-more; } }
+        HorizontalLayout {
+            WindowButton { icon: @image-url("icons/minimize.svg"); label: @tr("Minimize"); clicked => { root.minimize(); } }
+            WindowButton { icon: root.maximized ? @image-url("icons/restore.svg") : @image-url("icons/maximize.svg"); label: @tr("Maximize"); clicked => { root.maximize(); } }
+            WindowButton { icon: @image-url("icons/shut.svg"); label: @tr("Close"); closes: true; clicked => { root.close(); } }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Look.line; }
+}
