@@ -74,8 +74,8 @@ export global Config {
 component Group inherits Rectangle {
     in property <string> title;
     in property <string> about;
-    background: Look.panel;
-    border-radius: 10px;
+    background: Look.card;
+    border-radius: Look.corner;
     VerticalLayout {
         padding: 20px;
         padding-top: 16px;
@@ -100,7 +100,7 @@ component SideItem {
     accessible-action-default => { root.clicked(); }
     Rectangle {
         border-radius: 6px;
-        background: root.chosen ? Look.raised-more : touch.has-hover ? Look.raised : transparent;
+        background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent;
     }
     HorizontalLayout {
         padding-left: 12px;
@@ -236,21 +236,21 @@ export component SettingsPage {
     HorizontalLayout {
         Rectangle {
             width: 230px;
-            background: Look.panel;
             VerticalLayout {
                 padding: 14px;
-                padding-top: 6px;
+                padding-left: 20px;
+                padding-top: 10px;
                 spacing: 2px;
                 alignment: start;
-                Heading { text: "  " + @tr("RECORDING"); }
+                Heading { text: "  " + @tr("Recording"); }
                 SideItem { text: @tr("Clip keys"); chosen: Config.section == Section.hotkeys; clicked => { Config.section = Section.hotkeys; } }
                 SideItem { text: @tr("Recorder"); chosen: Config.section == Section.recording; clicked => { Config.section = Section.recording; } }
                 SideItem { text: @tr("Quality"); chosen: Config.section == Section.quality; clicked => { Config.section = Section.quality; } }
                 SideItem { text: @tr("Sound"); chosen: Config.section == Section.sound; clicked => { Config.section = Section.sound; } }
                 SideItem { text: @tr("Each game"); chosen: Config.section == Section.games; clicked => { Config.section = Section.games; } }
-                Heading { text: "  " + @tr("STORAGE"); }
+                Heading { text: "  " + @tr("Storage"); }
                 SideItem { text: @tr("Clips folder"); chosen: Config.section == Section.storage; clicked => { Config.section = Section.storage; } }
-                Heading { text: "  " + @tr("APP"); }
+                Heading { text: "  " + @tr("App"); }
                 SideItem { text: @tr("General"); chosen: Config.section == Section.general; clicked => { Config.section = Section.general; } }
             }
         }
@@ -268,7 +268,7 @@ export component SettingsPage {
                 spacing: 16px;
                 alignment: start;
                 Words {
-                    font-size: 22px;
+                    font-size: 20px;
                     font-weight: 700;
                     text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Each game") : Config.section == Section.storage ? @tr("Clips folder") : @tr("General");
                 }

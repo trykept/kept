@@ -1,16 +1,25 @@
 // The small pieces that every screen uses.
 
 export global Look {
-    out property <color> back: #0E0F12;
-    out property <color> panel: #17191E;
-    out property <color> raised: #23262D;
-    out property <color> raised-more: #2E323B;
-    out property <color> line: #2A2D35;
-    out property <color> text: #ECEAE4;
-    out property <color> quiet: #9C9A94;
-    out property <color> accent: #7F77DD;
-    out property <color> accent-more: #938CE6;
-    out property <color> danger: #E0736B;
+    out property <color> back: #0d0d10;
+    out property <color> panel: #18181c;
+    out property <color> raised: #2a2a31;
+    out property <color> raised-more: #373740;
+    out property <color> line: #2c2c34;
+    out property <color> text: #f3f3f6;
+    out property <color> quiet: #a5a5b0;
+    out property <color> accent: #9182ff;
+    out property <color> accent-more: #a397ff;
+    out property <color> danger: #ff8c8c;
+    out property <color> danger-back: #3a2024;
+    out property <color> on-accent: #130d2b;
+    out property <color> card: #1b1b20;
+    out property <color> lane: #111114;
+    out property <color> good: #6ddfa9;
+    out property <color> star: #ffcf5c;
+    out property <color> mint: #6fd3b5;
+    out property <color> blue: #7cb7ff;
+    out property <length> corner: 8px;
 
     public pure function time(seconds: float) -> string {
         floor(seconds / 60) + ":" + (mod(floor(seconds), 60) < 10 ? "0" : "") + mod(floor(seconds), 60)
@@ -30,6 +39,8 @@ export component Button {
     in property <bool> chosen;
     in property <bool> danger;
     in property <bool> enabled: true;
+    // Without a background until the mouse is over it.
+    in property <bool> plain;
     // Read aloud instead of the text, for buttons with only an icon.
     in property <string> label: text;
     callback clicked;
@@ -50,7 +61,7 @@ export component Button {
         border-width: root.chosen || keys.has-focus ? 2px : 0px;
         border-color: keys.has-focus ? Look.text : Look.accent;
         background: root.main ? (touch.has-hover && root.enabled ? Look.accent-more : Look.accent)
-            : touch.has-hover && root.enabled ? Look.raised-more : Look.raised;
+            : touch.has-hover && root.enabled ? (root.danger ? Look.danger-back : root.plain ? Look.raised : Look.raised-more) : root.plain ? transparent : Look.raised;
     }
 
     row := HorizontalLayout {
@@ -72,7 +83,7 @@ export component Button {
             font-weight: root.main ? 600 : 400;
         }
     }
-    property <color> words-color: root.main ? #14121F : root.danger ? Look.danger : Look.text;
+    property <color> words-color: root.main ? Look.on-accent : root.danger ? Look.danger : Look.text;
 
     touch := TouchArea {
         enabled: root.enabled;
@@ -118,7 +129,7 @@ export component Switch {
         width: 16px;
         height: 16px;
         border-radius: 8px;
-        background: root.on ? #14121F : Look.quiet;
+        background: root.on ? Look.on-accent : Look.quiet;
     }
     TouchArea {
         mouse-cursor: pointer;
@@ -132,62 +143,6 @@ export component Switch {
                 root.toggled();
                 return accept;
             }
-            reject
-        }
-    }
-}
-
-// A volume from 0 to 150 percent.
-export component Volume {
-    in property <int> value;
-    in property <bool> enabled: true;
-    in property <string> label;
-    callback changed-to(int);
-    property <length> reach: root.width - 14px;
-    min-width: 110px;
-    height: 22px;
-    opacity: enabled ? 1 : 0.4;
-    accessible-role: slider;
-    accessible-label: label;
-    accessible-value: value;
-    accessible-value-minimum: 0;
-    accessible-value-maximum: 150;
-    accessible-value-step: 5;
-    accessible-action-increment => { root.changed-to(min(150, root.value + 5)); }
-    accessible-action-decrement => { root.changed-to(max(0, root.value - 5)); }
-    accessible-action-set-value(v) => { if (v.is-float()) { root.changed-to(round(clamp(v.to-float(), 0, 150))); } }
-    forward-focus: keys;
-    Rectangle { y: 9px; height: 4px; border-radius: 2px; background: Look.raised-more; }
-    Rectangle { x: 0px; y: 9px; height: 4px; border-radius: 2px; width: knob.x + 7px; background: Look.accent; }
-    // Where the recorded volume is.
-    Rectangle { x: 7px + root.reach * (100 / 150); y: 5px; width: 1px; height: 12px; background: Look.quiet; }
-    knob := Rectangle {
-        x: root.reach * min(1, root.value / 150);
-        y: 4px;
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
-        background: Look.text;
-        border-width: keys.has-focus ? 3px : 0px;
-        border-color: Look.accent;
-    }
-    touch := TouchArea {
-        function go() {
-            // Sticks to 100, the volume it was recorded at.
-            root.changed-to(
-                abs(clamp((self.mouse-x - 7px) / root.reach, 0, 1) * 150 - 100) < 4 ? 100
-                : round(clamp((self.mouse-x - 7px) / root.reach, 0, 1) * 150));
-        }
-        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.go(); } }
-        moved => { self.go(); }
-        double-clicked => { root.changed-to(100); }
-    }
-    keys := FocusScope {
-        focus-on-click: false;
-        width: 0px;
-        key-pressed(e) => {
-            if (e.text == Key.LeftArrow) { root.changed-to(max(0, root.value - 5)); return accept; }
-            if (e.text == Key.RightArrow) { root.changed-to(min(150, root.value + 5)); return accept; }
             reject
         }
     }
@@ -226,4 +181,95 @@ export component Sheet {
             reject
         }
     }
+}
+
+// A key as it looks on the keyboard.
+export component KeyCap inherits Rectangle {
+    in property <string> text;
+    min-width: max(26px, cap.preferred-width + 14px);
+    height: 24px;
+    border-radius: 5px;
+    background: Look.raised;
+    cap := Words { overflow: clip; text: root.text; font-size: 12px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+}
+
+// One line of a menu.
+export component MenuItem {
+    in property <image> icon;
+    // One of the app's own icons, and not a picture with its own colours.
+    in property <bool> flat;
+    in property <string> text;
+    in property <string> note;
+    in property <bool> chosen;
+    callback clicked;
+    height: 38px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: keys;
+    Rectangle {
+        border-radius: 6px;
+        background: touch.has-hover || keys.has-focus ? Look.raised : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 10px;
+        if root.icon.width > 0: VerticalLayout { alignment: center; Image { width: 20px; height: 20px; source: root.icon; colorize: root.flat ? Look.text : transparent; } }
+        Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; font-weight: root.chosen ? 600 : 400; }
+        if root.note != "": Words { text: root.note; color: Look.quiet; vertical-alignment: center; horizontal-stretch: 0; }
+        VerticalLayout { alignment: center; Image { width: 18px; height: 18px; visible: root.chosen; source: @image-url("icons/check.svg"); colorize: Look.accent; } }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        width: 0px;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+// What a menu lies on.
+export component MenuBack inherits Rectangle {
+    border-radius: Look.corner;
+    border-width: 1px;
+    border-color: #3a3a44;
+    background: Look.card;
+}
+
+// Minimize, maximize and close.
+component WindowButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> closes;
+    callback clicked;
+    width: 42px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    background: touch.has-hover ? (closes ? #C4372C : Look.raised) : transparent;
+    Image { width: 11px; height: 11px; source: root.icon; colorize: Look.text; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export global Frame {
+    in-out property <bool> maximized;
+    callback minimize();
+    callback maximize();
+    callback close();
+}
+
+export component WindowButtons inherits HorizontalLayout {
+    WindowButton { icon: @image-url("icons/minimize.svg"); label: @tr("Minimize"); clicked => { Frame.minimize(); } }
+    WindowButton { icon: Frame.maximized ? @image-url("icons/restore.svg") : @image-url("icons/maximize.svg"); label: @tr("Maximize"); clicked => { Frame.maximize(); } }
+    WindowButton { icon: @image-url("icons/shut.svg"); label: @tr("Close"); closes: true; clicked => { Frame.close(); } }
+}
+
+// Dragging from any empty place at the top moves the window, as in every other program.
+export component Grip inherits WindowMoveArea {
+    TouchArea { double-clicked => { Frame.maximize(); } }
 }

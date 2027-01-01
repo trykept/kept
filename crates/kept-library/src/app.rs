@@ -5,19 +5,26 @@ use crate::thumbs::{Pixels, Thumbs};
 use crate::*;
 use kept_core::settings::{Quality, Settings};
 use kept_core::status::{Report, Status};
-use kept_core::texts;
-use kept_library::catalog::{self, Clip, Library as Saved};
+use kept_core::{texts, Micros};
+use kept_library::catalog::{self, Clip, Library as Saved, Order as Sorting, Used};
 use kept_library::names;
 use kept_platform::paths::Paths;
-use kept_platform::{shell, PlatformError};
-use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use kept_platform::{icons, shell, PlatformError};
+use slint::{
+    ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, Timer, TimerMode,
+    VecModel,
+};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
-/// Pictures kept in memory. Others are made again when they are on screen.
+/// How many looks go by before the folders are added up again.
+const COUNT_EVERY: u32 = 15;
+/// Longer than the longest clip by this much is a long recording.
+const MORE: Micros = 10_000_000;
+/// Pictures kept in memory, unless more are on the screen. Others are made again when they are on screen.
 const PICTURES: usize = 80;
 
 thread_local! {
@@ -32,20 +39,26 @@ pub struct App {
     pub clips: Vec<Clip>,
     folder_time: Option<SystemTime>,
     settings_time: Option<SystemTime>,
-    cards: Rc<VecModel<Card>>,
+    groups: Rc<VecModel<Group>>,
+    /// The clips of each group.
+    cards: Vec<Rc<VecModel<Card>>>,
     show: Show,
+    order: Order,
+    icons: HashMap<String, Image>,
+    used: Used,
+    longest: Micros,
+    looks: u32,
+    pub share: crate::share::Share,
     game: String,
     search: String,
     thumbs: Thumbs,
     pictures: HashMap<String, Image>,
-    order: VecDeque<String>,
-    lengths: HashMap<String, SharedString>,
+    /// Their files, oldest first.
+    made: VecDeque<String>,
     pub edit: Option<Edit>,
     pub exported: PathBuf,
     /// The keys in use, to avoid using one twice.
     pub hotkeys: Vec<String>,
-    /// The clip opened last, for going forward again.
-    pub last: String,
     /// The window closes once the open clip is dealt with.
     pub quitting: bool,
     _look: Timer,
@@ -88,9 +101,10 @@ pub fn start(window: &Main, paths: Paths) {
     let (saved, broken) = Saved::load(&paths.library);
     let look = Timer::default();
     look.start(TimerMode::Repeated, Duration::from_secs(2), || with(App::look));
-    let cards = Rc::new(VecModel::default());
+    let groups = Rc::new(VecModel::default());
     let list = window.global::<Library>();
-    list.set_cards(ModelRc::from(cards.clone()));
+    list.set_groups(ModelRc::from(groups.clone()));
+    crate::share::clean(paths.shared.clone());
     let mut app = App {
         window: window.as_weak(),
         dir: paths.clips.clone(),
@@ -99,18 +113,23 @@ pub fn start(window: &Main, paths: Paths) {
         clips: vec![],
         folder_time: None,
         settings_time: None,
-        cards,
+        groups,
+        cards: vec![],
         show: Show::All,
+        order: Order::Newest,
+        icons: HashMap::new(),
+        used: Used::default(),
+        longest: Micros::MAX,
+        looks: 0,
+        share: Default::default(),
         game: String::new(),
         search: String::new(),
-        thumbs: Thumbs::start(|path, picture, length| later(move |a| a.made(&path, picture, length))),
+        thumbs: Thumbs::start(|path, picture| later(move |a| a.pictured(&path, picture))),
         pictures: HashMap::new(),
-        order: VecDeque::new(),
-        lengths: HashMap::new(),
+        made: VecDeque::new(),
         edit: None,
         exported: PathBuf::new(),
         hotkeys: vec![],
-        last: String::new(),
         quitting: false,
         _look: look,
     };
@@ -133,6 +152,12 @@ pub fn start(window: &Main, paths: Paths) {
             a.list();
         })
     });
+    list.on_choose_order(|order| {
+        with(|a| {
+            a.order = order;
+            a.list();
+        })
+    });
     list.on_searched(|t| {
         with(|a| {
             a.search = t.to_lowercase();
@@ -143,22 +168,10 @@ pub fn start(window: &Main, paths: Paths) {
     list.on_open(|file| with(|a| a.open(&file)));
     list.on_favorite(|file| with(|a| a.flip_favorite(&file)));
     let top = window.global::<Top>();
-    top.on_back(|| {
-        with(|a| {
-            if !a.leave_settings() {
-                a.back();
-            }
-        })
-    });
-    top.on_go_on(|| {
-        with(|a| {
-            let last = a.last.clone();
-            a.open(&last);
-        })
-    });
-    window.on_quit(|| {
-        with(App::quit);
-    });
+    let frame = window.global::<Frame>();
+    frame.on_minimize(|| with(|a| a.ui(|w| w.window().set_minimized(true))));
+    frame.on_maximize(|| with(|a| a.ui(|w| w.window().set_maximized(!w.window().is_maximized()))));
+    frame.on_close(|| with(App::quit));
     window.window().on_close_requested(|| {
         with(App::quit);
         slint::CloseRequestResponse::KeepWindowShown
@@ -177,11 +190,32 @@ pub fn start(window: &Main, paths: Paths) {
     window.on_hide_notice(|| with(|a| a.tell(Notice::None, "")));
     window.on_show_result(|| with(|a| crate::editor::show_in_folder(a.exported.clone())));
     crate::editor::connect(window);
+    crate::share::connect(window);
     crate::config::connect(window);
 }
 
 pub fn end() {
     APP.set(None);
+}
+
+/// "Ctrl+F8" as two keys. Nothing for a key that is turned off.
+pub fn keys(text: &str) -> ModelRc<SharedString> {
+    let all = text.split('+').map(|k| k.trim().into()).filter(|k: &SharedString| !k.is_empty());
+    ModelRc::new(VecModel::from_iter(all))
+}
+
+/// Changes only what differs, which keeps the scroll position and avoids drawing everything.
+fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, new: Vec<T>) {
+    while model.row_count() > new.len() {
+        model.remove(new.len());
+    }
+    for (n, c) in new.into_iter().enumerate() {
+        match model.row_data(n) {
+            Some(old) if old == c => {}
+            Some(_) => model.set_row_data(n, c),
+            None => model.push(c),
+        }
+    }
 }
 
 impl App {
@@ -197,8 +231,9 @@ impl App {
             w.set_detail(detail.into());
             w.set_notice(notice);
         });
-        if matches!(notice, Notice::Saved | Notice::Deleted) {
-            Timer::single_shot(Duration::from_secs(3), move || {
+        let short = [Notice::Saved, Notice::Deleted, Notice::Copied, Notice::NewClip, Notice::Picture];
+        if short.contains(&notice) {
+            Timer::single_shot(Duration::from_secs(4), move || {
                 with(|a| {
                     a.ui(|w| {
                         if w.get_notice() == notice {
@@ -244,9 +279,13 @@ impl App {
         if modified(&self.paths.settings) != self.settings_time {
             self.read_settings();
         }
+        self.looks += 1;
         if modified(&self.dir) != self.folder_time {
             self.refresh();
+        } else if self.looks.is_multiple_of(COUNT_EVERY) {
+            self.count();
         }
+        self.show_space();
     }
 
     pub fn read_settings(&mut self) {
@@ -266,14 +305,16 @@ impl App {
         self.ui(|w| {
             let list = w.global::<Library>();
             if let Some(h) = s.hotkeys.first() {
-                list.set_hotkey(h.keys.as_str().into());
+                list.set_hotkey(keys(&h.keys));
                 list.set_seconds(h.seconds as i32);
-                let keys: Vec<SharedString> = h.keys.split('+').map(|k| k.trim().into()).collect();
                 let top = w.global::<Top>();
-                top.set_keys(ModelRc::new(VecModel::from(keys)));
+                top.set_keys(keys(&h.keys));
                 top.set_seconds(h.seconds as i32);
             }
         });
+        let games = s.games.values().filter_map(|g| g.seconds);
+        let longest = s.hotkeys.iter().map(|h| h.seconds).chain(games).max().unwrap_or(0);
+        self.longest = Micros::from(longest + s.after_hotkey_seconds) * 1_000_000 + MORE;
         self.show_settings(&s);
     }
 
@@ -293,24 +334,83 @@ impl App {
 
     pub fn refresh(&mut self) {
         self.folder_time = modified(&self.dir);
-        let new = catalog::clips(&self.dir);
-        // A clip that changed needs its new length and picture.
+        let new = catalog::clips(&self.dir, &self.clips);
+        // A clip that changed needs its new picture.
         for c in &self.clips {
             if !new.contains(c) {
                 self.pictures.remove(&c.file);
-                self.lengths.remove(&c.file);
             }
         }
         self.clips = new;
+        self.count();
         self.list();
+        self.show_space();
+    }
+
+    fn count(&mut self) {
+        self.used = catalog::used(&self.dir, &self.clips, self.longest);
+    }
+
+    /// How much of the disk Kept uses, and how much is left.
+    fn show_space(&self) {
+        let Some((free, whole)) = shell::disk_space(&self.dir) else { return };
+        let (u, all) = (&self.used, self.used.all());
+        let of = |part: u64, whole: u64| part as f32 / whole.max(1) as f32;
+        let space = |kind, s: catalog::Space| Space {
+            kind,
+            count: s.count as i32,
+            size: names::size(s.size).into(),
+            part: of(s.size, all),
+        };
+        let kinds = [
+            (Kind::Clips, u.clips),
+            (Kind::Long, u.long),
+            (Kind::Pictures, u.pictures),
+            (Kind::Exports, u.exports),
+        ];
+        let spaces: Vec<_> = kinds
+            .into_iter()
+            .filter(|k| k.1.count > 0 || k.0 == Kind::Clips)
+            .map(|(k, s)| space(k, s))
+            .collect();
+        let drive: String = self.dir.to_string_lossy().chars().take_while(|c| *c != '\\').collect();
+        self.ui(|w| {
+            let list = w.global::<Library>();
+            list.set_used(if all == 0 { "0 MB".into() } else { names::size(all).into() });
+            list.set_free(names::size(free).into());
+            list.set_whole(names::size(whole).into());
+            list.set_drive(drive.into());
+            list.set_used_part(of(all, whole));
+            list.set_other_part(of(whole.saturating_sub(free).saturating_sub(all), whole));
+            if !list.get_spaces().iter().eq(spaces.iter().cloned()) {
+                list.set_spaces(ModelRc::new(VecModel::from(spaces)));
+            }
+        });
+    }
+
+    /// An app's icon, or an empty picture.
+    pub fn icon(&mut self, program: Option<&str>) -> Image {
+        let Some(program) = program else { return Image::default() };
+        let dir = &self.paths.icons;
+        let made = self.icons.entry(program.to_lowercase()).or_insert_with(|| {
+            let Some(pixels) = icons::find(dir, program) else { return Image::default() };
+            let b = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, icons::SIZE, icons::SIZE);
+            Image::from_rgba8(b)
+        });
+        made.clone()
     }
 
     pub fn clip(&self, file: &str) -> Option<&Clip> {
         self.clips.iter().find(|c| c.file == file)
     }
 
+    /// What a clip without a name is called: the hour it was made.
+    pub fn plain_title(c: &Clip) -> String {
+        c.time.get(11..16).unwrap_or(&c.game).into()
+    }
+
     pub fn title(&self, c: &Clip) -> String {
-        self.saved.notes(&c.file).title.unwrap_or_else(|| c.game.clone())
+        self.saved.notes(&c.file).title.unwrap_or_else(|| Self::plain_title(c))
     }
 
     pub fn list(&mut self) {
@@ -319,53 +419,85 @@ impl App {
         if !self.clips.iter().any(|c| c.game == self.game) {
             self.game.clear();
         }
-        let mut cards = vec![];
-        for c in &self.clips {
-            let notes = self.saved.notes(&c.file);
-            match games.iter_mut().find(|g| g.name == c.game) {
+        let programs: Vec<(String, Option<String>)> =
+            self.clips.iter().map(|c| (c.game.clone(), c.program.clone())).collect();
+        for (game, program) in programs {
+            match games.iter_mut().find(|g| g.name == game) {
                 Some(g) => g.count += 1,
-                None => games.push(Game { name: c.game.as_str().into(), count: 1 }),
-            }
-            let title = self.title(c);
-            let shown =
-                (self.show == Show::All || notes.favorite) && (self.game.is_empty() || c.game == self.game);
-            let text = format!("{title} {} {}", c.game, c.time).to_lowercase();
-            if shown && self.search.split_whitespace().all(|w| text.contains(w)) {
-                let picture = self.pictures.get(&c.file);
-                cards.push(Card {
-                    file: c.file.as_str().into(),
-                    title: title.into(),
-                    game: c.game.as_str().into(),
-                    // Seconds say little here.
-                    time: c.time.get(..16).unwrap_or(&c.time).into(),
-                    size: names::size(c.size).into(),
-                    length: self.lengths.get(&c.file).cloned().unwrap_or_default(),
-                    favorite: notes.favorite,
-                    loaded: picture.is_some(),
-                    thumb: picture.cloned().unwrap_or_default(),
-                });
+                None => {
+                    let icon = self.icon(program.as_deref());
+                    games.push(Game { name: game.into(), count: 1, icon });
+                }
             }
         }
+        let fits = |c: &&Clip| {
+            let notes = self.saved.notes(&c.file);
+            let text = format!("{} {} {}", self.title(c), c.game, c.time).to_lowercase();
+            (self.show == Show::All || notes.favorite)
+                && (self.game.is_empty() || c.game == self.game)
+                && self.search.split_whitespace().all(|w| text.contains(w))
+        };
+        let mut shown: Vec<&Clip> = self.clips.iter().filter(fits).collect();
+        catalog::sort(
+            &mut shown,
+            match self.order {
+                Order::Newest => Sorting::Newest,
+                Order::Oldest => Sorting::Oldest,
+                Order::Biggest => Sorting::Biggest,
+            },
+        );
+        let (now, by_size) = (shell::now(), self.order == Order::Biggest);
+        let mut groups: Vec<(String, &str, Vec<Card>)> = vec![];
+        for c in &shown {
+            let notes = self.saved.notes(&c.file);
+            let picture = self.pictures.get(&c.file);
+            let day = names::day(&c.time, &now);
+            let mut title = self.title(c);
+            if by_size && notes.title.is_none() && !day.is_empty() {
+                title = format!("{day}, {title}");
+            }
+            let card = Card {
+                file: c.file.as_str().into(),
+                title: title.into(),
+                length: names::length(c.length).into(),
+                apps: c.apps as i32,
+                size: if by_size { names::size(c.size).into() } else { "".into() },
+                favorite: notes.favorite,
+                loaded: picture.is_some(),
+                thumb: picture.cloned().unwrap_or_default(),
+            };
+            // Without a day there is no heading, so everything can stand together.
+            let (day, game) = if by_size { (String::new(), "") } else { (day, c.game.as_str()) };
+            match groups.iter_mut().find(|g| g.0 == day && g.1 == game) {
+                Some(g) => g.2.push(card),
+                None => groups.push((day, game, vec![card])),
+            }
+        }
+        let count = shown.len();
+        let mut rows = vec![];
+        for (n, (day, game, cards)) in groups.into_iter().enumerate() {
+            if self.cards.len() == n {
+                self.cards.push(Rc::default());
+            }
+            update(&self.cards[n], cards);
+            let icon = games.iter().find(|g| g.name == game).map(|g| g.icon.clone()).unwrap_or_default();
+            rows.push(Group {
+                day: day.into(),
+                game: game.into(),
+                icon,
+                cards: self.cards[n].clone().into(),
+            });
+        }
+        self.cards.truncate(rows.len());
+        update(&self.groups, rows);
         games.sort_by_key(|g| g.name.to_lowercase());
-        for c in cards.iter().filter(|c| !c.loaded).take(40).collect::<Vec<_>>().into_iter().rev() {
-            self.want(&c.file);
-        }
-        // Changing only what differs keeps the scroll position and avoids drawing everything.
-        for (n, c) in cards.iter().enumerate() {
-            match self.cards.row_data(n) {
-                Some(old) if old == *c => {}
-                Some(_) => self.cards.set_row_data(n, c.clone()),
-                None => self.cards.push(c.clone()),
-            }
-        }
-        while self.cards.row_count() > cards.len() {
-            self.cards.remove(cards.len());
-        }
         self.ui(|w| {
             let list = w.global::<Library>();
             list.set_total(self.clips.len() as i32);
+            list.set_shown(count as i32);
             list.set_games(ModelRc::new(VecModel::from(games)));
             list.set_show(self.show);
+            list.set_order(self.order);
             list.set_game(self.game.as_str().into());
         });
     }
@@ -379,33 +511,39 @@ impl App {
     }
 
     fn row(&self, file: &str, change: impl FnOnce(&mut Card)) {
-        if let Some((n, mut c)) = self.cards.iter().enumerate().find(|(_, c)| c.file == file) {
-            change(&mut c);
-            self.cards.set_row_data(n, c);
+        for cards in &self.cards {
+            if let Some((n, mut c)) = cards.iter().enumerate().find(|(_, c)| c.file == file) {
+                change(&mut c);
+                return cards.set_row_data(n, c);
+            }
         }
     }
 
-    fn made(&mut self, path: &Path, picture: Option<Pixels>, length: String) {
+    /// The picture of a card, if it is in memory.
+    pub fn picture(&self, file: &str) -> Option<Image> {
+        self.pictures.get(file).cloned()
+    }
+
+    fn pictured(&mut self, path: &Path, picture: Option<Pixels>) {
         let Some(file) = path.file_name().and_then(|f| f.to_str()).map(String::from) else { return };
-        self.lengths.insert(file.clone(), length.as_str().into());
-        let picture = picture.map(Image::from_rgb8);
-        if let Some(p) = &picture {
-            self.pictures.insert(file.clone(), p.clone());
-            self.order.retain(|f| *f != file);
-            self.order.push_back(file.clone());
-        }
-        if self.order.len() > PICTURES {
-            if let Some(old) = self.order.pop_front() {
+        let Some(picture) = picture.map(Image::from_rgb8) else { return };
+        self.pictures.insert(file.clone(), picture.clone());
+        self.made.retain(|f| *f != file);
+        self.made.push_back(file.clone());
+        // Dropping one that is on the screen would only have it made again. Cards are never
+        // smaller than this.
+        let mut on_screen = 0;
+        self.ui(|w| {
+            let s = w.window().size().to_logical(w.window().scale_factor());
+            on_screen = (s.width / 258.0 + 1.0) as usize * (s.height / 230.0 + 2.0) as usize;
+        });
+        if self.made.len() > PICTURES.max(on_screen) {
+            if let Some(old) = self.made.pop_front() {
                 self.pictures.remove(&old);
                 self.row(&old, |c| (c.loaded, c.thumb) = (false, Image::default()));
             }
         }
-        self.row(&file, |c| {
-            c.length = length.into();
-            if let Some(p) = picture {
-                (c.loaded, c.thumb) = (true, p);
-            }
-        });
+        self.row(&file, |c| (c.loaded, c.thumb) = (true, picture));
     }
 
     pub fn flip_favorite(&mut self, file: &str) {

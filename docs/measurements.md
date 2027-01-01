@@ -11,7 +11,9 @@ Ryzen AI 7 350 laptop with an RTX 5060 Laptop GPU, Windows 11, 2027-01-01. Recor
 | Recording, 120 s buffer, five apps with sound | 0.8% | 300 MB, plus 192 MB on disk | under 1%, under 150 MB | memory no |
 | Recording Portal with RTX, 30 s buffer, before the last fixes | 0.3% | 237 to 250 MB | under 1%, under 150 MB | memory no |
 
-The window is a separate program, so it only uses memory while it is open: 19 MB showing the library and 164 MB with a clip open. Both used 0.0% CPU when nothing was playing.
+The window is a separate program, so it only uses memory while it is open: 22 MB showing the library, 173 MB with a clip open and paused, and 31 MB a few seconds after going back. They used 0 to 1% of one processor core when nothing was playing.
+
+A 30 second clip of 81 MB at 1080p60 becomes a 19 MB copy for Discord, still at 1080p60, in about 8 seconds.
 
 The video encoder was 8 to 13% busy on average.
 

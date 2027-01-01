@@ -281,8 +281,6 @@ impl App {
             was = w.get_settings();
             w.set_settings(false);
         });
-        // The editor is drawn anew, so it needs the title as it is now.
-        self.show_header();
         was
     }
 
@@ -336,9 +334,9 @@ impl App {
             c.set_desktop_key(desktop.into());
             c.set_screenshot_key(screenshot.into());
             let top = w.global::<Top>();
-            top.set_long_key(long.into());
-            top.set_desktop_key(desktop.into());
-            top.set_screenshot_key(screenshot.into());
+            top.set_long_key(crate::app::keys(long));
+            top.set_desktop_key(crate::app::keys(desktop));
+            top.set_screenshot_key(crate::app::keys(screenshot));
             c.set_hotkeys(list(hotkeys));
             c.set_after(pick(&AFTER, s.after_hotkey_seconds, after));
             c.set_record(s.mode != CaptureMode::Off);

@@ -65,6 +65,15 @@ unsafe fn take(target: CaptureTarget, path: &Path) -> Result<()> {
     write_png(path, width, height, &pixels)
 }
 
+/// Saves one picture of a clip as a PNG file.
+pub fn save_picture(path: &Path, p: &super::Picture) -> std::result::Result<(), PlatformError> {
+    let pixels: Vec<u8> = p.pixels.as_chunks::<4>().0.iter().flat_map(|c| [c[0], c[1], c[2]]).collect();
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        Ok(write_png(path, p.width, p.height, &pixels)?)
+    }
+}
+
 unsafe fn write_png(path: &Path, width: u32, height: u32, pixels: &[u8]) -> Result<()> {
     let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
     let file = wic.CreateStream()?;

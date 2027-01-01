@@ -6,7 +6,9 @@ Game clips where you choose what's heard. Kept runs in the tray, keeps the last 
 
 It is free and open source, and made to use as little of your PC as possible. It is in early development: Windows only, and there is no installer yet.
 
-![A Bloons TD 6 clip open in the editor, with a separate volume for the game and for Media Player](docs/images/editor.png)
+![The library, with Bloons TD 6 clips by day, the space they use, and a button to copy each for Discord](docs/images/library.png)
+
+![A clip open, with a separate volume for the game and for Media Player, ready to share on Discord](docs/images/editor.png)
 
 ## What works
 
@@ -14,7 +16,10 @@ It is free and open source, and made to use as little of your PC as possible. It
 - F8 saves the last 30 seconds. Keys and lengths can be changed, from 15 seconds to 20 minutes.
 - Long recordings of a whole game (Ctrl+F8), desktop recordings (Alt+F8) and screenshots (Shift+F8).
 - A separate track for each app with sound, up to 16, plus the microphone.
-- A library with trimming, a volume for each app, favorites and export.
+- **Copy for Discord.** One click makes a copy that always fits the free 20 MB limit, ready to paste or drag into a chat. If a clip is too long for that, Kept says so.
+- A library by day and game, which shows how much space your clips use and how much is left.
+- Trimming, a volume for each app, saving a part as a new clip, and pictures from any moment.
+- Favorites, names and search.
 - Four quality presets. Clips are H.264 in MP4, so they play everywhere. The graphics chip does the encoding.
 - English and Spanish.
 
@@ -22,7 +27,7 @@ It is free and open source, and made to use as little of your PC as possible. It
 
 ## Not yet
 
-- Automatic clips, sharing and cloud storage.
+- Automatic clips, sharing to TikTok or the web, and cloud storage.
 - Linux and macOS.
 
 | Pick a quality by name | Change every key |
@@ -50,7 +55,7 @@ Start `target/release/kept.exe` to record and `target/release/kept-library.exe` 
 
 Tests need FFmpeg on the path. The ones that record the real screen and sound are off by default: `cargo test -p kept-platform -- --ignored --test-threads=1`.
 
-[Measurements](docs/measurements.md) has the memory and processor use.
+[Measurements](docs/measurements.md) has the memory and processor use, and [How Kept looks](docs/design.md) has the colours and pieces of the window.
 
 <img src="docs/images/ghost/wave.svg" width="120" align="right" alt="">
 

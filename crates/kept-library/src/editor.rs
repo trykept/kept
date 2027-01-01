@@ -4,11 +4,13 @@ use crate::app::{later, to_quality, with, App};
 use crate::thumbs::{pixels, Pixels};
 use crate::*;
 use kept_core::buffer::ClipData;
-use kept_core::{mp4, Micros, SourceInfo, SourceKind};
+use kept_core::{mp4, naming, Micros, SourceInfo, SourceKind};
+use kept_library::catalog::Notes;
 use kept_library::choices::{recorded, BuiltIn, Saved, Sound as Heard};
 use kept_library::edit::{self, Smaller};
 use kept_library::names;
-use kept_platform::{shell, PlatformError, Player};
+use kept_library::reading::{wait_for, Reading};
+use kept_platform::{shell, Pictures, PlatformError, Player};
 use slint::{
     ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, Timer, TimerMode, VecModel,
 };
@@ -19,6 +21,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const WAVE: (u32, u32) = (600, 40);
+/// Pictures along the clip, and the largest size of each.
+const FILM: (Micros, (u32, u32)) = (12, (160, 90));
 /// The largest picture played. Larger ones cost more than they show in this window.
 const LARGEST: (u32, u32) = (1280, 720);
 
@@ -32,6 +36,8 @@ pub struct Edit {
     path: PathBuf,
     file: String,
     length: Micros,
+    /// "1080p, 60 fps".
+    quality: String,
     /// Moments where a picture can start.
     keys: Vec<Micros>,
     apps: Vec<SourceInfo>,
@@ -50,6 +56,13 @@ pub struct Edit {
     busy: bool,
     leave_after: bool,
     clock: Timer,
+}
+
+impl Edit {
+    /// The file, what is heard, and the part when it is not all of it.
+    pub fn state(&self) -> (String, Vec<Heard>, Option<Part>) {
+        (self.file.clone(), self.sounds.clone(), (self.part != (0, self.length)).then_some(self.part))
+    }
 }
 
 impl Drop for Edit {
@@ -82,6 +95,8 @@ fn micros(s: f32) -> Micros {
 pub fn connect(window: &Main) {
     let e = window.global::<Editor>();
     e.on_back(|| with(App::back));
+    e.on_save_new(|| with(App::save_new));
+    e.on_save_picture(|| with(App::save_picture));
     e.on_play(|| with(App::play));
     e.on_seek(|s| with(|a| a.seek(micros(s))));
     e.on_trimmed(|| with(App::trimmed));
@@ -206,6 +221,7 @@ impl App {
         let rows = Rc::new(VecModel::default());
         for a in &apps {
             rows.push(Sound {
+                icon: self.icon(a.exe.as_deref()),
                 name: names::app(&a.name).into(),
                 source: match a.kind {
                     SourceKind::Game => Source::Game,
@@ -220,9 +236,14 @@ impl App {
         }
         let closed = Arc::new(AtomicBool::new(false));
         waves(id, clip.clone(), closed.clone());
+        film(id, path.clone(), length, closed.clone());
+        let f = &clip.video_format;
+        let quality = format!("{}p, {} fps", f.width.min(f.height), f.fps);
+        let thumb = self.picture(file).unwrap_or_default();
         self.edit = Some(Edit {
             id,
             file: file.into(),
+            quality,
             length,
             keys,
             solo: vec![false; apps.len()],
@@ -244,6 +265,10 @@ impl App {
             let e = w.global::<Editor>();
             e.set_sounds(ModelRc::from(rows));
             e.set_picture(Image::default());
+            e.set_thumb(thumb);
+            e.set_film(ModelRc::new(VecModel::<Image>::default()));
+            e.set_sharing(false);
+            e.set_place(Place::Discord);
             e.set_length(seconds(length));
             e.set_from(seconds(part.0));
             e.set_to(seconds(part.1));
@@ -287,12 +312,20 @@ impl App {
     pub fn show_header(&self) {
         let Some(e) = &self.edit else { return };
         let Some(c) = self.clip(&e.file) else { return };
-        let details = format!("{}  ·  {}  ·  {}", c.game, c.time, names::size(c.size));
+        let notes = self.saved.notes(&e.file);
+        let day = names::day(&c.time, &shell::now());
+        // "Today" stands in the middle of a line there, and the name of a month is a name.
+        let day = if day.contains(|c: char| c.is_ascii_digit()) { day } else { day.to_lowercase() };
         self.ui(|w| {
             let ed = w.global::<Editor>();
             ed.set_title(self.title(c).into());
-            ed.set_favorite(self.saved.notes(&e.file).favorite);
-            ed.set_details(details.into());
+            ed.set_favorite(notes.favorite);
+            ed.set_game(c.game.as_str().into());
+            ed.set_day(day.into());
+            ed.set_recorded(self.moment(&c.time).into());
+            ed.set_quality(e.quality.as_str().into());
+            ed.set_size(names::size(c.size).into());
+            ed.set_shared(notes.shared.map(|t| self.moment(&t)).unwrap_or_default().into());
         });
     }
 
@@ -335,6 +368,7 @@ impl App {
             ed.set_any_solo(e.solo.contains(&true));
             ed.set_changed(changed);
         });
+        self.share_again();
     }
 
     fn sound(&mut self, n: i32, change: impl FnOnce(&mut Heard)) {
@@ -432,9 +466,10 @@ impl App {
         if title == self.title(c) {
             return;
         }
-        let new = (!title.is_empty() && title != c.game).then(|| title.to_string());
+        let new = (!title.is_empty() && title != Self::plain_title(c)).then(|| title.to_string());
         self.saved.change(&file, |n| n.title = new);
         self.save_library();
+        self.show_header();
         self.list();
     }
 
@@ -468,13 +503,13 @@ impl App {
         if self.quitting {
             let _ = slint::quit_event_loop();
         }
-        if let Some(e) = self.edit.take() {
-            self.last = e.file.clone();
-        }
+        self.share(false);
+        self.edit = None;
         self.ui(|w| {
             w.set_editing(false);
-            w.global::<Top>().set_can_go_on(true);
-            w.global::<Editor>().set_picture(Image::default());
+            let e = w.global::<Editor>();
+            e.set_picture(Image::default());
+            e.set_film(ModelRc::default());
         });
         self.list();
     }
@@ -532,11 +567,15 @@ impl App {
         }
         // Windows cannot replace a file that is being played.
         e.player = None;
-        let (path, sounds) = (e.path.clone(), e.sounds.clone());
+        let (path, sounds, file) = (e.path.clone(), e.sounds.clone(), e.file.clone());
+        self.let_go(&file, false);
         let job = move |progress: &mut dyn FnMut(f32) -> bool| {
             let mut clip = mp4::open_clip(&path).map_err(os)?;
-            let Some(mix) = edit::remix(&clip, &sounds, progress)? else { return Ok(false) };
+            let Some(mix) = edit::remix(&clip, &sounds, &mut *progress)? else { return Ok(false) };
             clip.tracks[0] = mix;
+            if !wait_for(&path, || progress(1.0)) {
+                return Ok(false);
+            }
             mp4::replace_clip(&clip, &path).map_err(os)?;
             Ok(true)
         };
@@ -581,7 +620,7 @@ impl App {
         };
         let (path, sounds, part) = (e.path.clone(), e.sounds.clone(), e.part);
         let part = (part != (0, e.length)).then_some(part);
-        let dir = path.with_file_name("Exports");
+        let dir = self.dir.join("Exports");
         let job = move |progress: &mut dyn FnMut(f32) -> bool| {
             let clip = mp4::open_clip(&path).map_err(os)?;
             let Some(mix) = edit::remix(&clip, &sounds, progress)? else { return Ok(None) };
@@ -599,14 +638,79 @@ impl App {
         });
     }
 
+    /// Keeps the chosen part and sounds as another clip, and leaves this one as it is.
+    fn save_new(&mut self) {
+        let Some(e) = &self.edit else { return };
+        let (file, sounds, part) = e.state();
+        let (path, dir, title) = (e.path.clone(), self.dir.clone(), self.saved.notes(&file).title);
+        let name = names::beside(&file, |n| dir.join(n).exists());
+        let job = move |progress: &mut dyn FnMut(f32) -> bool| {
+            let clip = mp4::open_clip(&path).map_err(os)?;
+            let Some(mix) = edit::remix(&clip, &sounds, progress)? else { return Ok(None) };
+            mp4::save_clip(&edit::as_new(clip, mix, part), &dir.join(&name)).map_err(os)?;
+            Ok(Some((name, sounds)))
+        };
+        self.work(Work::Cutting, job, move |a, result| match result {
+            Ok(Some((name, sounds))) => {
+                let usual = a.edit.as_ref().is_some_and(|e| sounds == recorded(&e.apps));
+                let sounds = (!usual).then_some(sounds);
+                a.saved.start(&name, Notes { title, sounds, ..Default::default() });
+                a.save_library();
+                a.refresh();
+                a.tell(Notice::NewClip, "");
+            }
+            other => a.report(other.map(|_| ())),
+        });
+    }
+
+    /// Saves the picture on screen, in the clip's full size.
+    fn save_picture(&mut self) {
+        let Some(e) = &self.edit else { return };
+        let Some(at) = e.player.as_ref().map(Player::position) else { return };
+        let Some(game) = self.clip(&e.file).map(|c| c.game.clone()) else { return };
+        let (path, dir) = (e.path.clone(), self.dir.join("Screenshots"));
+        let reading = Reading::of(&path);
+        std::thread::spawn(move || {
+            let _reading = reading;
+            let save = || {
+                let mut p = Pictures::open(&path, (u32::MAX, u32::MAX), false)?;
+                p.seek(at)?;
+                // Past the last picture there is none, so the last second will do.
+                let mut picture = p.next(at)?;
+                if picture.is_none() {
+                    p.seek(at - 1_000_000)?;
+                    picture = p.next(at - 100_000)?;
+                }
+                let picture = picture.ok_or_else(|| PlatformError::Os("no picture here".into()))?;
+                std::fs::create_dir_all(&dir).map_err(os)?;
+                let time = shell::now().replace(':', "-");
+                let to = dir.join(naming::file_name(&game, &time, "png", |n| dir.join(n).exists()));
+                kept_platform::save_picture(&to, &picture)?;
+                Ok(to)
+            };
+            let result: Result<PathBuf, PlatformError> = save();
+            later(move |a| match result {
+                Ok(to) => {
+                    a.exported = to;
+                    a.tell(Notice::Picture, "");
+                }
+                Err(e) => a.report(Err(e)),
+            });
+        });
+    }
+
     fn shrink(&mut self, preset: Preset) {
         let Some(e) = &mut self.edit else { return };
         if e.busy {
             return;
         }
         e.player = None;
-        let path = e.path.clone();
+        let (path, file) = (e.path.clone(), e.file.clone());
+        self.let_go(&file, false);
         let job = move |progress: &mut dyn FnMut(f32) -> bool| {
+            if !wait_for(&path, || progress(0.0)) {
+                return Ok(Smaller::Stopped);
+            }
             edit::make_smaller(&path, to_quality(preset), shell::recycle, progress)
         };
         self.work(Work::Shrinking, job, |a, result| {
@@ -631,15 +735,16 @@ impl App {
         // The waveforms read the file too.
         e.closed.store(true, Relaxed);
         e.player = None;
-        let path = e.path.clone();
+        let (path, file) = (e.path.clone(), e.file.clone());
         e.busy = true;
+        self.let_go(&file, true);
         std::thread::spawn(move || {
+            wait_for(&path, || true);
             let result = shell::recycle(&path);
             later(move |a| match result {
                 Ok(()) => {
                     // The notes stay, in case the clip comes back from the bin.
                     a.close();
-                    a.ui(|w| w.global::<Top>().set_can_go_on(false));
                     a.refresh();
                     a.tell(Notice::Deleted, "");
                 }
@@ -651,6 +756,34 @@ impl App {
             });
         });
     }
+}
+
+/// Takes pictures along the clip, one after another for the same reason.
+fn film(id: u64, path: PathBuf, length: Micros, closed: Arc<AtomicBool>) {
+    let reading = Reading::of(&path);
+    std::thread::spawn(move || {
+        // Closes the file before it says so.
+        let _reading = reading;
+        let Ok(mut p) = Pictures::open(&path, FILM.1, false) else { return };
+        for n in 0..FILM.0 {
+            let found = p.seek(length * (2 * n + 1) / (2 * FILM.0)).and_then(|_| p.next(0));
+            let Ok(Some(found)) = found else { return };
+            if closed.load(Relaxed) {
+                return;
+            }
+            let picture = pixels(&found);
+            later(move |a| {
+                if a.is_open(id) {
+                    a.ui(|w| {
+                        let film = w.global::<Editor>().get_film();
+                        if let Some(film) = film.as_any().downcast_ref::<VecModel<Image>>() {
+                            film.push(Image::from_rgb8(picture));
+                        }
+                    });
+                }
+            });
+        }
+    });
 }
 
 /// Draws every app's waveform, one after another, so the processor stays quiet.

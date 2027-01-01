@@ -227,6 +227,26 @@ pub fn read_sources(path: &Path) -> io::Result<Vec<SourceInfo>> {
     Ok(found)
 }
 
+/// How long a clip is, read from its first few bytes of description. Zero when it does not say.
+pub fn read_length(path: &Path) -> io::Result<Micros> {
+    let mut found = 0;
+    walk(&mut File::open(path)?, |file, kind, size| {
+        if kind != *b"moov" || size < 28 {
+            return Ok(false);
+        }
+        // Clips that Kept writes start with this box, in its short form.
+        let mut head = [0; 28];
+        file.read_exact(&mut head)?;
+        let number =
+            |at: usize| i64::from(u32::from_be_bytes([head[at], head[at + 1], head[at + 2], head[at + 3]]));
+        if head[4..9] == *b"mvhd\0" && number(20) > 0 {
+            found = number(24) * 1_000_000 / number(20);
+        }
+        Ok(true)
+    })?;
+    Ok(found)
+}
+
 /// What a crash during saving left behind.
 #[derive(Debug, Default)]
 pub struct Interrupted {

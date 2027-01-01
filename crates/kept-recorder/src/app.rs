@@ -538,6 +538,7 @@ impl App {
         let clock = Clock::start();
         let window = Arc::new(AtomicU64::new(window));
         let target = window.clone();
+        let icons = Some(self.paths.icons.clone());
         let backends = Backends {
             start_video: Box::new(move |v, tx| {
                 let target = match pid {
@@ -555,6 +556,7 @@ impl App {
                     record_microphone: a.record_microphone,
                     microphone: a.microphone.clone(),
                     mic_mono: a.mic_mono,
+                    icons: icons.clone(),
                 };
                 start_audio(o, clock, tx)
             }),

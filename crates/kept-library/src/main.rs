@@ -7,6 +7,8 @@ mod config;
 #[cfg(windows)]
 mod editor;
 #[cfg(windows)]
+mod share;
+#[cfg(windows)]
 mod thumbs;
 
 slint::include_modules!();

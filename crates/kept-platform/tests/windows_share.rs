@@ -34,6 +34,14 @@ fn a_copied_file_can_be_pasted() {
 }
 
 #[test]
+fn nothing_is_dropped_once_the_button_is_up() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.mp4");
+    std::fs::write(&file, b"clip").unwrap();
+    assert!(!kept_platform::drag_file(&file).unwrap());
+}
+
+#[test]
 fn the_space_on_the_disk_is_known_even_for_a_folder_to_come() {
     let d = tempfile::tempdir().unwrap();
     let (free, all) = shell::disk_space(d.path()).unwrap();
@@ -54,4 +62,18 @@ fn programs_have_an_icon() {
     });
     assert!(clear > 20 && solid > 200, "{clear} {solid}");
     assert!(shell::icon("C:/nothing.exe".as_ref(), 32).is_none());
+}
+
+#[test]
+fn icons_are_kept_for_later() {
+    use kept_platform::icons;
+    let d = tempfile::tempdir().unwrap();
+    let windows = std::env::var("SystemRoot").unwrap();
+    let all = (icons::SIZE * icons::SIZE * 4) as usize;
+    assert!(icons::find(d.path(), "no such app.exe").is_none());
+    assert_eq!(icons::keep(d.path(), format!("{windows}/regedit.exe").as_ref()).unwrap().len(), all);
+    assert_eq!(icons::find(d.path(), "RegEdit.exe").unwrap().len(), all);
+    // This one runs on every PC.
+    assert_eq!(icons::find(d.path(), "explorer.exe").unwrap().len(), all);
+    assert!(icons::find(d.path(), "../icons/regedit.exe").is_none());
 }

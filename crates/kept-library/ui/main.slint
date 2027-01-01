@@ -1,25 +1,25 @@
 import { LineEdit } from "std-widgets.slint";
-import { Look, Words, Button, Sheet } from "parts.slint";
-import { Library, Show, Card, Game, Side, LibraryPage } from "library.slint";
+import { Look, Words, Button, Sheet, Frame } from "parts.slint";
+import { Library, Show, Order, Kind, Space, Card, Group, Game, Rail, LibraryPage } from "library.slint";
 import { Top, TopBar, Recorder } from "top.slint";
 import { Preset, Presets, PresetCard } from "presets.slint";
 import { Config, SettingsPage, Section, Pick, Key, GameRow } from "settings.slint";
-import { Editor, EditorPage, Sound, Source, Choice, ChoiceKind, Work } from "editor.slint";
+import { Editor, EditorPage, Sound, Source, Choice, ChoiceKind, Work, Place, Ready } from "editor.slint";
 
-export { Preset, Config, Section, Pick, Key, GameRow, Top, Recorder, Library, Show, Card, Game, Editor, Sound, Source, Choice, ChoiceKind, Work }
+export { Preset, Config, Section, Pick, Key, GameRow, Top, Recorder, Library, Show, Order, Kind, Space, Card, Group, Game, Editor, Sound, Source, Choice, ChoiceKind, Work, Place, Ready, Frame }
 
 export enum Ask { none, smaller, delete, leave, name }
-export enum Notice { none, saved, exported, smaller, no-gain, deleted, failed, settings-broken, library-broken, cannot-open }
+export enum Notice { none, saved, exported, smaller, no-gain, deleted, failed, settings-broken, library-broken, cannot-open, copied, too-long, new-clip, picture }
 
 export component Main inherits Window {
     title: "Kept";
     no-frame: true;
     resize-border-width: self.maximized ? 0px : 5px;
     icon: @image-url("icons/logo.svg");
-    preferred-width: 1240px;
-    preferred-height: 740px;
-    min-width: 860px;
-    min-height: 600px;
+    preferred-width: 1320px;
+    preferred-height: 820px;
+    min-width: 940px;
+    min-height: 620px;
     background: Look.back;
     default-font-size: 14px;
 
@@ -36,24 +36,20 @@ export component Main inherits Window {
     callback name-choice(string);
     callback show-result();
     callback hide-notice();
-    callback quit();
+    changed maximized => { Frame.maximized = root.maximized; }
 
     VerticalLayout {
-    TopBar {
+    if !root.editing: TopBar {
         quality: Presets.name(Config.preset);
         recommended: Config.preset == Preset.sweet-spot;
-        editing: root.editing || root.settings;
-        maximized: root.maximized;
         open-quality => { root.open-settings(Section.quality); }
-        minimize => { root.minimized = true; }
-        maximize => { root.maximized = !root.maximized; }
-        close => { root.quit(); }
     }
     HorizontalLayout {
-        if root.settings: SettingsPage { horizontal-stretch: 1; }
-        if !root.editing && !root.settings: Side { open-settings => { root.open-settings(Config.section); } open-screenshots => { root.open-screenshots(); } }
+        if !root.editing: Rail { settings: root.settings; open-settings => { root.open-settings(Config.section); } close-settings => { Config.leave(); } open-screenshots => { root.open-screenshots(); } }
+        if root.settings && !root.editing: SettingsPage { horizontal-stretch: 1; }
         if !root.editing && !root.settings: LibraryPage { horizontal-stretch: 1; }
-        if root.editing && !root.settings: page := EditorPage {
+        if root.editing: page := EditorPage {
+            horizontal-stretch: 1;
             init => { self.focus(); }
             ask-delete => { root.box = Ask.delete; }
             ask-smaller => { root.box = Ask.smaller; }
@@ -64,7 +60,8 @@ export component Main inherits Window {
 
     if root.notice != Notice.none: Rectangle {
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 54px;
+        // Over the picture when a clip is open, so that the timeline stays free.
+        y: root.editing ? 68px : parent.height - self.height - 24px;
         width: min(row.preferred-width, parent.width - 40px);
         height: 50px;
         border-radius: 8px;
@@ -80,7 +77,7 @@ export component Main inherits Window {
                 Image {
                     width: 34px;
                     height: 35px;
-                    source: root.notice == Notice.saved || root.notice == Notice.exported || root.notice == Notice.smaller ? @image-url("ghost/happy.svg") :
+                    source: root.notice == Notice.saved || root.notice == Notice.exported || root.notice == Notice.smaller || root.notice == Notice.copied || root.notice == Notice.new-clip || root.notice == Notice.picture ? @image-url("ghost/happy.svg") :
                         root.notice == Notice.no-gain || root.notice == Notice.deleted ? @image-url("ghost/look.svg") : @image-url("ghost/worried.svg");
                 }
             }
@@ -88,7 +85,11 @@ export component Main inherits Window {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
                 text: root.notice == Notice.saved ? @tr("Saved") :
-                    root.notice == Notice.exported ? @tr("Exported, ready to share") :
+                    root.notice == Notice.exported ? @tr("File saved, ready to share") :
+                    root.notice == Notice.copied ? @tr("Copied. Press Ctrl+V in Discord.") :
+                    root.notice == Notice.too-long ? @tr("This is too long for Discord's 20 MB limit. Open it and keep a shorter part.") :
+                    root.notice == Notice.new-clip ? @tr("Saved as a new clip") :
+                    root.notice == Notice.picture ? @tr("Picture saved") :
                     root.notice == Notice.smaller ? @tr("Now smaller: {}. The original is in the Recycle Bin.", root.detail) :
                     root.notice == Notice.no-gain ? @tr("This clip is already about as small as that quality allows.") :
                     root.notice == Notice.deleted ? @tr("Moved to the Recycle Bin") :
@@ -97,7 +98,7 @@ export component Main inherits Window {
                     root.notice == Notice.cannot-open ? @tr("This clip cannot be opened: {}", root.detail) :
                     @tr("That did not work: {}", root.detail);
             }
-            if root.notice == Notice.exported: Button { text: @tr("Show in folder"); main: true; clicked => { root.show-result(); } }
+            if root.notice == Notice.exported || root.notice == Notice.picture: Button { text: @tr("Show in folder"); main: true; clicked => { root.show-result(); } }
             Button { icon: @image-url("icons/close.svg"); label: @tr("Close"); clicked => { root.hide-notice(); } }
         }
     }

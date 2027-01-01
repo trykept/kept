@@ -201,6 +201,13 @@ fn missing_blocks_become_silence() {
     assert!(loud(200_000..230_000));
 }
 
+/// The quick way to read a clip's length must agree with the thorough one.
+fn same_length(path: &Path) {
+    let c = mp4::open_clip(path).unwrap();
+    let quick = mp4::read_length(path).unwrap();
+    assert!(quick > 1_000_000 && (quick - (c.end - c.start)).abs() < 50_000, "{quick}");
+}
+
 #[test]
 fn sources_round_trip() {
     let dir = TempDir::new().unwrap();
@@ -208,6 +215,7 @@ fn sources_round_trip() {
     let path = save(dir.path(), &c);
     let want: Vec<_> = c.tracks.iter().map(|t| t.source.clone()).collect();
     assert_eq!(mp4::read_sources(Path::new(&path)).unwrap(), want);
+    same_length(Path::new(&path));
 }
 
 #[test]

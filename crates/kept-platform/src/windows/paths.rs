@@ -11,6 +11,10 @@ const DATA_VARIABLE: &str = "KEPT_DATA";
 pub struct Paths {
     pub settings: PathBuf,
     pub buffer: PathBuf,
+    /// The icons of apps in clips, since an app may be gone when its clip is opened.
+    pub icons: PathBuf,
+    /// Copies made for other programs. They can be made again.
+    pub shared: PathBuf,
     pub log: PathBuf,
     /// Favorites, titles and app sounds.
     pub library: PathBuf,
@@ -43,6 +47,8 @@ impl Paths {
             return Some(Self {
                 settings: d.join("settings.toml"),
                 buffer: d.join("buffer"),
+                icons: d.join("icons"),
+                shared: d.join("shared"),
                 log: d.join("log.txt"),
                 library: d.join("library.json"),
                 clips: d.join("clips"),
@@ -55,6 +61,8 @@ impl Paths {
             settings: roaming.join("settings.toml"),
             library: roaming.join("library.json"),
             buffer: local.join("buffer"),
+            icons: local.join("icons"),
+            shared: local.join("shared"),
             log: local.join("log.txt"),
             clips: known(&FOLDERID_Videos)?.join("Kept"),
             window_class: window_class(None),

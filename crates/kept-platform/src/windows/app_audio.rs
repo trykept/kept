@@ -293,6 +293,11 @@ impl Worker {
             return Ok(());
         }
         let title = program_name(path);
+        if let Some(dir) = self.o.icons.clone() {
+            let path = path.to_path_buf();
+            // Reading it may take a moment, and sound cannot wait.
+            std::thread::spawn(move || super::icons::keep(&dir, &path));
+        }
         let stream = match Stream::app(root) {
             Ok(s) => s,
             Err(e) => {

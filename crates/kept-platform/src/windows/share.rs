@@ -5,7 +5,9 @@ use std::path::Path;
 use windows::core::HSTRING;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::System::Ole::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
 use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
 
 /// The file as Explorer itself would give it.
 fn data(file: &Path) -> windows::core::Result<IDataObject> {
@@ -29,6 +31,11 @@ pub fn copy_file(file: &Path) -> Result<(), PlatformError> {
 /// program took it. Needs the window's thread, with the mouse button down.
 pub fn drag_file(file: &Path) -> Result<bool, PlatformError> {
     unsafe {
+        // Windows would take a button that is already up for a drop, wherever the mouse is.
+        let button = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
+        if GetAsyncKeyState(button.0.into()) >= 0 {
+            return Ok(false);
+        }
         OleInitialize(None)?;
         Ok(SHDoDragDrop(None, &data(file)?, None, DROPEFFECT_COPY)? != DROPEFFECT_NONE)
     }

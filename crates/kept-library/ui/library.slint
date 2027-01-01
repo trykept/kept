@@ -1,68 +1,96 @@
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Look, Words, Button } from "parts.slint";
+import { Look, Words, Button, KeyCap, MenuItem, MenuBack } from "parts.slint";
 
 export struct Card {
     file: string,
     title: string,
-    game: string,
-    time: string,
-    size: string,
     length: string,
+    // Apps with their own sound.
+    apps: int,
+    // Shown instead of the apps when the biggest come first.
+    size: string,
     favorite: bool,
     thumb: image,
     loaded: bool,
 }
 
-export struct Game { name: string, count: int }
+// Clips of one game on one day.
+export struct Group { day: string, game: string, icon: image, cards: [Card] }
+
+export struct Game { name: string, count: int, icon: image }
 
 export enum Show { all, favorites }
+export enum Order { newest, oldest, biggest }
+export enum Kind { clips, long, pictures, exports }
+
+// `part` is its part of everything Kept holds.
+export struct Space { kind: Kind, count: int, size: string, part: float }
 
 export global Library {
-    in property <[Card]> cards;
+    in property <[Group]> groups;
     in property <[Game]> games;
+    // Clips shown, and all there are.
+    in property <int> shown;
     in property <int> total;
     in property <Show> show: Show.all;
+    in property <Order> order: Order.newest;
     // Empty for every game.
     in property <string> game;
     in-out property <string> search;
-    in property <string> hotkey;
+    in property <[string]> hotkey;
     in property <int> seconds;
+    // The disk. The parts are of the whole disk.
+    in property <string> used;
+    in property <string> free;
+    in property <string> whole;
+    in property <string> drive;
+    in property <float> used-part;
+    in property <float> other-part;
+    in property <[Space]> spaces;
+    // The clip that is being made ready for Discord.
+    in property <string> copying;
+    in property <float> progress;
     callback choose(Show);
     callback choose-game(string);
+    callback choose-order(Order);
     callback searched(string);
     callback wanted(string);
     callback open(string);
+    callback share(string);
+    callback copy(string);
+    callback stop-copy();
     callback favorite(string);
     callback open-folder();
 }
 
-// A picture with its name below, as wide as the bar.
-component SideItem {
+component RailItem {
     in property <image> icon;
     in property <string> text;
     in property <bool> chosen;
     callback clicked;
-    height: 62px;
+    width: 60px;
+    height: 56px;
     accessible-role: button;
     accessible-label: text;
     accessible-action-default => { root.clicked(); }
     forward-focus: keys;
     Rectangle {
-        border-radius: 10px;
+        border-radius: Look.corner;
         border-width: keys.has-focus ? 2px : 0px;
         border-color: Look.text;
-        background: root.chosen ? Look.raised-more : touch.has-hover ? Look.raised : transparent;
+        background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent;
     }
     VerticalLayout {
         alignment: center;
-        spacing: 5px;
+        spacing: 4px;
         HorizontalLayout {
             alignment: center;
-            Image { source: root.icon; width: 23px; height: 23px; colorize: root.chosen ? Look.accent-more : touch.has-hover ? Look.text : Look.quiet; }
+            Image { source: root.icon; width: 21px; height: 21px; colorize: root.chosen || touch.has-hover ? Look.text : Look.quiet; }
         }
-        Words { text: root.text; font-size: 11px; horizontal-alignment: center; color: root.chosen ? Look.text : Look.quiet; font-weight: root.chosen ? 600 : 400; overflow: elide; }
+        Words { text: root.text; font-size: 11px; horizontal-alignment: center; color: root.chosen || touch.has-hover ? Look.text : Look.quiet; }
     }
     keys := FocusScope {
+        focus-on-click: false;
         key-pressed(e) => {
             if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
             reject
@@ -71,227 +99,460 @@ component SideItem {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-export component Side inherits Rectangle {
+export component Rail inherits Rectangle {
+    in property <bool> settings;
     callback open-settings;
+    callback close-settings;
     callback open-screenshots;
-    width: 88px;
+    width: 72px;
     background: Look.panel;
     VerticalLayout {
-        padding: 6px;
-        padding-top: 12px;
-        padding-bottom: 12px;
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 10px;
+        padding-bottom: 14px;
         spacing: 6px;
-        SideItem { icon: @image-url("icons/clips.svg"); text: @tr("Clips"); chosen: Library.show == Show.all; clicked => { Library.choose(Show.all); } }
-        SideItem { icon: @image-url("icons/star.svg"); text: @tr("Favorites"); chosen: Library.show == Show.favorites; clicked => { Library.choose(Show.favorites); } }
-        SideItem { icon: @image-url("icons/camera.svg"); text: @tr("Screenshots"); clicked => { root.open-screenshots(); } }
+        RailItem { icon: @image-url("icons/clips.svg"); text: @tr("Clips"); chosen: !root.settings && Library.show == Show.all; clicked => { root.close-settings(); Library.choose(Show.all); } }
+        RailItem { icon: @image-url("icons/star-on.svg"); text: @tr("Favorites"); chosen: !root.settings && Library.show == Show.favorites; clicked => { root.close-settings(); Library.choose(Show.favorites); } }
+        RailItem { icon: @image-url("icons/pictures.svg"); text: @tr("Pictures"); clicked => { root.open-screenshots(); } }
         Rectangle { vertical-stretch: 1; }
-        SideItem { icon: @image-url("icons/gear.svg"); text: @tr("Settings"); clicked => { root.open-settings(); } }
+        RailItem { icon: @image-url("icons/gear.svg"); text: @tr("Settings"); chosen: root.settings; clicked => { root.open-settings(); } }
     }
 }
 
-component GameChip inherits Rectangle {
+// A word that opens a menu.
+component Filter {
+    in property <image> icon;
     in property <string> text;
-    in property <int> count;
-    in property <bool> chosen;
+    in property <string> label;
+    in property <bool> active;
     callback clicked;
-    height: 34px;
-    border-radius: 17px;
-    border-width: root.chosen ? 2px : 1px;
-    border-color: root.chosen ? Look.accent : Look.line;
-    background: touch.has-hover ? Look.raised-more : Look.raised;
+    height: 36px;
     accessible-role: button;
-    accessible-label: text + ", " + count;
+    accessible-label: label + ": " + text;
     accessible-action-default => { root.clicked(); }
+    forward-focus: keys;
+    Rectangle {
+        border-radius: 7px;
+        background: touch.has-hover ? Look.raised : transparent;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Look.text;
+    }
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: 8px;
+        padding-right: 8px;
         spacing: 8px;
-        Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; font-weight: root.chosen ? 600 : 400; }
-        Words { text: root.count; color: Look.quiet; font-size: 12px; vertical-alignment: center; horizontal-stretch: 0; }
+        VerticalLayout { alignment: center; Image { width: 17px; height: 17px; source: root.icon; colorize: root.active ? Look.accent : Look.text; } }
+        words := Words { text: root.text; min-width: min(words.preferred-width, 60px); max-width: 180px; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Image { width: 17px; height: 17px; source: @image-url("icons/down.svg"); colorize: Look.text; } }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        width: 0px;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
 }
 
-// Which game's clips are shown.
-component GameFilter inherits Rectangle {
-    height: 34px;
-    border-radius: 6px;
-    background: touch.has-hover ? Look.raised-more : Look.raised;
-    border-width: Library.game != "" ? 1px : 0px;
-    border-color: Look.accent;
-    property <string> shown: Library.game == "" ? @tr("All games") : Library.game;
-    accessible-role: button;
-    accessible-label: @tr("Game") + ": " + shown;
-    accessible-action-default => { menu.show(); }
-    row := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 10px;
-        spacing: 8px;
-        VerticalLayout { alignment: center; Image { width: 18px; height: 18px; source: @image-url("icons/pad.svg"); colorize: Library.game != "" ? Look.accent-more : Look.quiet; } }
-        Words { text: root.shown; max-width: 170px; overflow: elide; vertical-alignment: center; }
-        VerticalLayout { alignment: center; Image { width: 14px; height: 14px; source: @image-url("icons/down.svg"); colorize: Look.quiet; } }
+component GameFilter {
+    Filter {
+        icon: @image-url("icons/pad.svg");
+        label: @tr("Game");
+        text: Library.game == "" ? @tr("All games") : Library.game;
+        active: Library.game != "";
+        clicked => { menu.show(); }
     }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { menu.show(); } }
     menu := PopupWindow {
-        property <int> rows: ceil((Library.games.length + 1) / 2);
         x: 0;
-        y: 40px;
-        width: 420px;
-        height: min(self.rows, 6) * 42px + 16px;
-        Rectangle {
-            border-radius: 10px;
-            border-width: 1px;
-            border-color: Look.line;
-            background: Look.panel;
+        y: 42px;
+        width: 290px;
+        height: min(Library.games.length + 1, 10) * 38px + 12px;
+        MenuBack {
             ScrollView {
-                x: 4px;
-                y: 4px;
+                x: 6px;
+                y: 6px;
                 width: parent.width - 8px;
-                height: parent.height - 8px;
+                height: parent.height - 12px;
                 content-width: self.width;
-                content-height: menu.rows * 42px + 8px;
-                GameChip {
-                    x: 8px;
-                    y: 8px;
-                    width: 190px;
-                    text: @tr("All games");
-                    count: Library.total;
-                    chosen: Library.game == "";
-                    clicked => { Library.choose-game(""); }
-                }
-                for g[n] in Library.games: GameChip {
-                    x: 8px + mod(n + 1, 2) * 198px;
-                    y: 8px + floor((n + 1) / 2) * 42px;
-                    width: 190px;
-                    text: g.name;
-                    count: g.count;
-                    chosen: Library.game == g.name;
-                    clicked => { Library.choose-game(g.name); }
+                content-height: (Library.games.length + 1) * 38px;
+                VerticalLayout {
+                    alignment: start;
+                    padding-right: 6px;
+                    MenuItem { text: @tr("All games"); note: Library.total; chosen: Library.game == ""; clicked => { Library.choose-game(""); } }
+                    for g in Library.games: MenuItem {
+                        icon: g.icon;
+                        text: g.name;
+                        note: g.count;
+                        chosen: Library.game == g.name;
+                        clicked => { Library.choose-game(g.name); }
+                    }
                 }
             }
         }
     }
 }
 
-component CardView {
-    in property <Card> card;
-    init => { Library.wanted(card.file); }
-    accessible-role: button;
-    accessible-label: card.title + ", " + card.time + ", " + card.length;
-    accessible-action-default => { Library.open(card.file); }
-    touch := TouchArea { mouse-cursor: pointer; clicked => { Library.open(root.card.file); } }
-    VerticalLayout {
-        spacing: 6px;
-        picture := Rectangle {
-            height: self.width * 9 / 16;
-            background: Look.panel;
-            if root.card.loaded: Image { width: 100%; height: 100%; source: root.card.thumb; image-fit: contain; }
-            if root.card.length != "": Rectangle {
-                x: parent.width - self.width - 6px;
-                y: parent.height - self.height - 6px;
-                width: length-text.preferred-width + 12px;
-                height: 20px;
-                border-radius: 4px;
-                background: #000000C0;
-                length-text := Words { text: root.card.length; font-size: 12px; }
-            }
-            Rectangle { border-width: touch.has-hover || star.has-hover ? 2px : 0px; border-color: Look.accent; }
-            if touch.has-hover || star.has-hover || root.card.favorite: Rectangle {
-                x: parent.width - 34px;
-                y: 6px;
-                width: 28px;
-                height: 28px;
-                border-radius: 14px;
-                background: #000000A0;
-                Image {
-                    width: 16px;
-                    height: 16px;
-                    source: root.card.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg");
-                    colorize: root.card.favorite ? Look.accent-more : Look.text;
+component OrderFilter {
+    pure function name(o: Order) -> string { o == Order.newest ? @tr("Newest") : o == Order.oldest ? @tr("Oldest") : @tr("Biggest") }
+    Filter {
+        icon: @image-url("icons/sort.svg");
+        label: @tr("Order");
+        text: root.name(Library.order);
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: 42px;
+        width: 190px;
+        height: 3 * 38px + 12px;
+        MenuBack {
+            VerticalLayout {
+                padding: 6px;
+                for o in [Order.newest, Order.oldest, Order.biggest]: MenuItem {
+                    text: root.name(o);
+                    chosen: Library.order == o;
+                    clicked => { Library.choose-order(o); }
                 }
             }
-            star := TouchArea {
-                x: parent.width - 38px;
-                y: 2px;
-                width: 36px;
-                height: 36px;
-                mouse-cursor: pointer;
-                accessible-role: button;
-                accessible-label: @tr("Favorite");
-                accessible-checkable: true;
-                accessible-checked: root.card.favorite;
-                accessible-action-default => { Library.favorite(root.card.file); }
-                clicked => { Library.favorite(root.card.file); }
+        }
+    }
+}
+
+// How much of the disk Kept uses, and how much is left.
+component Storage {
+    in property <bool> narrow;
+    width: narrow ? 210px : 268px;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: Library.used + " " + @tr("used by Kept") + ", " + Library.free + " " + @tr("free");
+    accessible-action-default => { panel.show(); }
+    forward-focus: keys;
+    Rectangle {
+        border-radius: Look.corner;
+        background: touch.has-hover ? Look.raised : Look.panel;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Look.text;
+    }
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        spacing: 5px;
+        HorizontalLayout {
+            spacing: 5px;
+            Words { text: Library.used; font-weight: 700; horizontal-stretch: 0; }
+            Words { text: root.narrow ? "Kept" : @tr("used by Kept"); color: Look.quiet; horizontal-stretch: 1; }
+            Words { text: Library.free; font-weight: 700; horizontal-stretch: 0; }
+            Words { text: @tr("free"); color: Look.quiet; horizontal-stretch: 0; }
+        }
+        bar := Rectangle {
+            height: 6px;
+            border-radius: 3px;
+            background: #34343d;
+            clip: true;
+            property <length> kept: Library.used-part > 0 ? max(8px, self.width * Library.used-part) : 0px;
+            property <length> other: min(self.width - self.kept - 2px, self.width * Library.other-part);
+            Rectangle { x: 0; width: bar.other; background: #66666f; }
+            Rectangle { x: bar.other + 2px; width: bar.kept; background: Look.accent; }
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { panel.show(); } }
+    keys := FocusScope {
+        width: 0px;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { panel.show(); return accept; }
+            reject
+        }
+    }
+    panel := PopupWindow {
+        x: root.width - 320px;
+        y: 52px;
+        width: 320px;
+        height: inside.preferred-height;
+        MenuBack {
+            inside := VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                HorizontalLayout {
+                    spacing: 7px;
+                    Words { text: Library.used; font-size: 21px; font-weight: 700; horizontal-stretch: 0; }
+                    Words { text: @tr("used by Kept"); color: Look.quiet; vertical-alignment: bottom; horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    height: 10px;
+                    spacing: 2px;
+                    for s in Library.spaces: Rectangle {
+                        horizontal-stretch: max(0.03, s.part);
+                        min-width: 4px;
+                        preferred-width: 4px;
+                        border-radius: 3px;
+                        background: root.color(s.kind);
+                    }
+                }
+                for s in Library.spaces: HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 3px; background: root.color(s.kind); } }
+                    Words { horizontal-stretch: 0; text: s.kind == Kind.clips ? @tr("Clips") : s.kind == Kind.long ? @tr("Long recordings") : s.kind == Kind.pictures ? @tr("Pictures") : @tr("Saved files"); }
+                    Words { horizontal-stretch: 1; text: s.count; color: Look.quiet; }
+                    Words { horizontal-stretch: 0; text: s.size; font-weight: 600; }
+                }
+                Rectangle { height: 1px; background: #3a3a44; }
+                HorizontalLayout {
+                    spacing: 5px;
+                    Words { horizontal-stretch: 1; text: @tr("Drive {}", Library.drive); color: Look.quiet; }
+                    Words { horizontal-stretch: 0; text: Library.free + " " + @tr("free"); font-weight: 600; }
+                    Words { horizontal-stretch: 0; text: @tr("of {}", Library.whole); color: Look.quiet; }
+                }
+                Button { height: 38px; text: @tr("Show biggest first"); clicked => { Library.choose-order(Order.biggest); panel.close(); } }
+                Button { height: 38px; text: @tr("Open folder"); plain: true; clicked => { Library.open-folder(); panel.close(); } }
             }
         }
-        Words { text: root.card.title; font-weight: 600; }
-        HorizontalLayout {
-            Words { text: root.card.time; color: Look.quiet; font-size: 12px; horizontal-stretch: 1; }
-            Words { text: root.card.size; color: Look.quiet; font-size: 12px; horizontal-stretch: 0; }
+    }
+    pure function color(k: Kind) -> color { k == Kind.clips ? Look.accent : k == Kind.long ? Look.mint : k == Kind.pictures ? Look.star : Look.blue }
+}
+
+component Search inherits Rectangle {
+    height: 36px;
+    border-radius: Look.corner;
+    background: Look.panel;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: Look.accent;
+    TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+    Image { x: 12px; width: 17px; height: 17px; source: @image-url("icons/find.svg"); colorize: Look.quiet; }
+    if input.text == "": Words { x: 38px; text: @tr("Search"); color: Look.quiet; vertical-alignment: center; }
+    input := TextInput {
+        x: 38px;
+        width: parent.width - 50px;
+        vertical-alignment: center;
+        single-line: true;
+        color: Look.text;
+        font-size: 14px;
+        selection-background-color: Look.accent;
+        selection-foreground-color: Look.on-accent;
+        text <=> Library.search;
+        accessible-role: text-input;
+        accessible-label: @tr("Search");
+        edited => { Library.searched(self.text); }
+        key-pressed(e) => {
+            if (e.text == Key.Escape && self.text != "") { self.text = ""; Library.searched(""); return accept; }
+            reject
         }
-        Rectangle { vertical-stretch: 1; }
+    }
+}
+
+component CardView inherits Rectangle {
+    in property <Card> card;
+    property <bool> busy: Library.copying == card.file;
+    // The same card can be given another clip, or lose its picture.
+    property <string> missing: card.loaded ? "" : card.file;
+    init => { if (self.missing != "") { Library.wanted(self.missing); } }
+    changed missing => { if (self.missing != "") { Library.wanted(self.missing); } }
+    border-radius: Look.corner;
+    background: Look.card;
+    accessible-role: button;
+    accessible-label: card.title + ", " + card.length;
+    accessible-action-default => { Library.open(card.file); }
+    picture := Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: self.width * 9 / 16;
+        border-top-left-radius: Look.corner;
+        border-top-right-radius: Look.corner;
+        background: Look.lane;
+        clip: true;
+        if root.card.loaded: Image { width: 100%; height: 100%; source: root.card.thumb; image-fit: cover; }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { Library.open(root.card.file); } }
+        if root.card.length != "": Rectangle {
+            x: parent.width - self.width - 8px;
+            y: parent.height - self.height - 8px;
+            width: length-text.preferred-width + 12px;
+            height: 21px;
+            border-radius: 4px;
+            background: #000000C8;
+            length-text := Words { text: root.card.length; font-size: 13px; font-weight: 600; }
+        }
+        if touch.has-hover || star.has-hover || root.card.favorite: Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 5px;
+            background: #000000C8;
+            Image {
+                width: 16px;
+                height: 16px;
+                source: root.card.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg");
+                colorize: root.card.favorite ? Look.star : Look.text;
+            }
+        }
+        star := TouchArea {
+            x: 2px;
+            y: 2px;
+            width: 36px;
+            height: 36px;
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: @tr("Favorite");
+            accessible-checkable: true;
+            accessible-checked: root.card.favorite;
+            accessible-action-default => { Library.favorite(root.card.file); }
+            clicked => { Library.favorite(root.card.file); }
+        }
+    }
+    HorizontalLayout {
+        y: picture.height;
+        height: 41px;
+        padding-left: 13px;
+        padding-right: 13px;
+        spacing: 10px;
+        Words { text: root.card.title; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+        Words {
+            horizontal-stretch: 0;
+            vertical-alignment: center;
+            color: Look.quiet;
+            text: root.card.size != "" ? root.card.size : root.card.apps > 1 ? @tr("{} apps", root.card.apps) : root.card.apps == 1 ? @tr("Only the game") : "";
+        }
+    }
+    Rectangle { y: picture.height + 41px; height: 1px; background: #26262d; }
+    HorizontalLayout {
+        y: picture.height + 42px;
+        height: 44px;
+        padding: 4px;
+        spacing: 4px;
+        discord := Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 6px;
+            background: discord-touch.has-hover ? Look.raised : transparent;
+            accessible-role: button;
+            accessible-label: root.busy ? @tr("Cancel") : @tr("Copy for Discord");
+            accessible-action-default => { if (root.busy) { Library.stop-copy(); } else { Library.copy(root.card.file); } }
+            if root.busy: Rectangle { x: 0; width: parent.width * clamp(Library.progress, 0.02, 1); border-radius: 6px; background: Look.accent.with-alpha(0.35); }
+            HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 6px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Image { width: 19px; height: 19px; source: @image-url("icons/discord.svg"); colorize: Look.text; } }
+                Words { horizontal-stretch: 1; vertical-alignment: center; text: root.busy ? @tr("Making a copy, {}%", round(Library.progress * 100)) : @tr("Copy for Discord"); }
+                if root.busy: VerticalLayout { alignment: center; Image { width: 16px; height: 16px; source: @image-url("icons/close.svg"); colorize: discord-touch.has-hover ? Look.text : Look.quiet; } }
+            }
+            discord-touch := TouchArea { mouse-cursor: pointer; clicked => { if (root.busy) { Library.stop-copy(); } else { Library.copy(root.card.file); } } }
+        }
+        Button { width: 36px; height: 36px; plain: true; icon: @image-url("icons/share.svg"); label: @tr("Share"); clicked => { Library.share(root.card.file); } }
+    }
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: picture.height;
+        border-top-left-radius: Look.corner;
+        border-top-right-radius: Look.corner;
+        border-width: touch.has-hover || star.has-hover ? 2px : 0px;
+        border-color: Look.accent;
+    }
+}
+
+component GroupView {
+    in property <Group> group;
+    in property <int> columns;
+    in property <length> card-width;
+    // The part of the page that is on screen.
+    in property <length> seen-from;
+    in property <length> seen-to;
+    property <length> card-height: card-width * 9 / 16 + 86px;
+    property <length> head: group.day == "" ? 4px : 38px;
+    height: head + ceil(group.cards.length / columns) * (card-height + 16px) + 8px;
+    if root.group.day != "": HorizontalLayout {
+        y: 0;
+        height: root.head;
+        padding-bottom: 8px;
+        spacing: 9px;
+        alignment: start;
+        Words { text: root.group.day; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+        if root.group.icon.width > 0: VerticalLayout { alignment: center; Image { width: 20px; height: 20px; source: root.group.icon; } }
+        Words { text: root.group.game; color: Look.quiet; vertical-alignment: center; }
+    }
+    // Only the cards on screen exist, so a long list costs no more than a short one.
+    for card[i] in root.group.cards: Rectangle {
+        x: mod(i, root.columns) * (root.card-width + 16px);
+        y: root.head + floor(i / root.columns) * (root.card-height + 16px);
+        width: root.card-width;
+        height: root.card-height;
+        if root.y + self.y + self.height > root.seen-from && root.y + self.y < root.seen-to: CardView {
+            width: 100%;
+            height: 100%;
+            card: card;
+        }
     }
 }
 
 export component LibraryPage {
+    property <bool> narrow: self.width < 1040px;
     VerticalLayout {
+        // Outside the page's own size, which the things below look at.
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
         HorizontalLayout {
-            padding: 18px;
-            padding-bottom: 12px;
-            spacing: 14px;
+            height: 60px;
+            padding-left: 24px;
+            padding-right: 24px;
+            spacing: root.narrow ? 8px : 14px;
             Words {
                 text: Library.show == Show.all ? @tr("Clips") : @tr("Favorites");
-                font-size: 22px;
+                font-size: 20px;
                 font-weight: 700;
                 vertical-alignment: center;
                 horizontal-stretch: 0;
             }
-            GameFilter { }
-            Words { text: Library.cards.length == 1 ? @tr("1 clip") : @tr("{} clips", Library.cards.length); color: Look.quiet; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
-            LineEdit {
-                width: 220px;
-                height: 34px;
-                placeholder-text: @tr("Search clips");
-                text <=> Library.search;
-                edited(t) => { Library.searched(t); }
-            }
-            Button { icon: @image-url("icons/folder.svg"); text: @tr("Open folder"); clicked => { Library.open-folder(); } }
+            VerticalLayout { alignment: center; GameFilter { } }
+            VerticalLayout { alignment: center; OrderFilter { } }
+            Words { text: root.width < 900px ? "" : Library.shown == 1 ? @tr("1 clip") : @tr("{} clips", Library.shown); color: Look.quiet; vertical-alignment: center; horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; Storage { narrow: root.narrow; } }
+            VerticalLayout { alignment: center; Search { width: root.narrow ? 150px : 230px; } }
         }
         Rectangle {
             vertical-stretch: 1;
-            grid := ScrollView {
-                property <int> columns: max(1, floor((self.width - 36px + 16px) / 246px));
-                property <length> card-width: (self.width - 36px - (columns - 1) * 16px) / columns;
-                property <length> card-height: card-width * 9 / 16 + 62px;
+            page := ScrollView {
+                property <length> room: self.width - 48px;
+                property <int> columns: max(1, floor((self.room + 16px) / 274px));
                 content-width: self.width;
-                content-height: ceil(Library.cards.length / columns) * (card-height + 10px) + 18px;
-                // Only the cards on screen exist, so a long list costs no more than a short one.
-                for card[i] in Library.cards: Rectangle {
-                    x: 18px + mod(i, grid.columns) * (grid.card-width + 16px);
-                    y: floor(i / grid.columns) * (grid.card-height + 10px);
-                    width: grid.card-width;
-                    height: grid.card-height;
-                    if self.y + self.height > -grid.content-y && self.y < -grid.content-y + grid.height: CardView {
-                        width: 100%;
-                        height: 100%;
-                        card: card;
+                content-height: max(self.height, all.preferred-height);
+                all := VerticalLayout {
+                    x: 24px;
+                    width: page.room;
+                    alignment: start;
+                    padding-bottom: 16px;
+                    for g in Library.groups: GroupView {
+                        group: g;
+                        columns: page.columns;
+                        card-width: (page.room - (page.columns - 1) * 16px) / page.columns;
+                        seen-from: -page.content-y;
+                        seen-to: -page.content-y + page.height;
                     }
                 }
             }
-            if Library.cards.length == 0: VerticalLayout {
+            if Library.shown == 0: VerticalLayout {
                 alignment: center;
                 spacing: 8px;
-                HorizontalLayout { alignment: center; Image { source: @image-url("ghost/look.svg"); width: 170px; height: 175px; } }
+                HorizontalLayout { alignment: center; Image { source: Library.total == 0 ? @image-url("ghost/sleepy.svg") : @image-url("ghost/look.svg"); width: 170px; height: 175px; } }
                 Words {
                     horizontal-alignment: center;
-                    font-size: 18px;
+                    font-size: 22px;
                     font-weight: 600;
                     text: Library.total == 0 ? @tr("No clips yet") : Library.show == Show.favorites && Library.search == "" && Library.game == "" ? @tr("No favorites yet") : @tr("No clips match");
                 }
-                if Library.total == 0: Words {
-                    horizontal-alignment: center;
-                    color: Look.quiet;
-                    text: @tr("Play a game and press {} to keep the last {} seconds.", Library.hotkey, Library.seconds);
+                if Library.total == 0: Words { horizontal-alignment: center; color: Look.quiet; text: @tr("Open a game. When something good happens, press"); }
+                if Library.total == 0: HorizontalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    for k in Library.hotkey: KeyCap { text: k; }
+                    Words { color: Look.quiet; vertical-alignment: center; text: @tr("and the last {} seconds will be here.", Library.seconds); }
                 }
             }
         }

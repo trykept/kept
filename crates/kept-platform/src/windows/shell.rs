@@ -202,3 +202,9 @@ pub fn icon(program: &Path, size: u32) -> Option<(u32, Vec<u8>)> {
         Some((size, colors))
     }
 }
+
+/// The date and time here, as in "2027-01-01 21:30:05".
+pub fn now() -> String {
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}

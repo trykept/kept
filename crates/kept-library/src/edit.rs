@@ -79,6 +79,15 @@ pub fn for_sharing(mut clip: ClipData, mix: TrackData, part: Option<(Micros, Mic
     clip
 }
 
+/// A new clip with only a part of another. Every app stays in it.
+pub fn as_new(mut clip: ClipData, mix: TrackData, part: Option<(Micros, Micros)>) -> ClipData {
+    clip.tracks[0] = mix;
+    if let Some((from, to)) = part {
+        clip.trim(from, to);
+    }
+    clip
+}
+
 /// Puts new pictures, timed from zero, in a clip.
 pub fn with_video(mut clip: ClipData, format: VideoFormat, mut video: Vec<VideoPacket>) -> ClipData {
     for p in &mut video {
@@ -198,7 +207,14 @@ pub fn fit_into(
         None => (0, clip.end - clip.start),
     };
     let length = until - from;
-    let Some(mut p) = plan(limit, length, (f.width, f.height), f.fps) else { return Ok(Fitted::TooLong) };
+    // The picture as it is, when that already fits. Every place can play H.264.
+    let bytes: u64 = cut.video.iter().map(|p| p.data.len() as u64).sum();
+    let as_it_is = f.codec == VideoCodec::H264 && bytes < limit;
+    let good = plan(limit, length, (f.width, f.height), f.fps);
+    if good.is_none() && !as_it_is {
+        return Ok(Fitted::TooLong);
+    }
+    let mut p = good.unwrap_or_else(|| any(limit, length, (f.width, f.height), f.fps));
     let Some(mix) = remix_at(&clip, sounds, p.sound, |v| progress(v * 0.1))? else {
         return Ok(Fitted::Stopped);
     };
@@ -216,13 +232,14 @@ pub fn fit_into(
         Ok(new.metadata()?.len())
     };
     let mut make = || {
-        // The picture as it is, when that already fits. Every place can play H.264.
-        let bytes: u64 = cut.video.iter().map(|p| p.data.len() as u64).sum();
-        if f.codec == VideoCodec::H264 && bytes < limit {
+        if as_it_is {
             let size = write(None).map_err(io)?;
             if size <= limit {
                 return Ok(Fitted::Done(size));
             }
+        }
+        if good.is_none() {
+            return Ok(Fitted::TooLong);
         }
         let mut room = limit as f64;
         for _ in 0..TRIES {

@@ -117,6 +117,18 @@ fn a_new_mix_stays_in_time() {
 }
 
 #[test]
+fn a_new_clip_keeps_every_app() {
+    let c = clip();
+    let game =
+        [Sound { on: true, volume: 100 }, Sound { on: false, volume: 100 }, Sound { on: false, volume: 100 }];
+    let mix = remix(&c, &game, |_| true).unwrap().unwrap();
+    let new = as_new(c, mix, Some((S, 3 * S)));
+    assert_eq!((new.end - new.start, new.tracks.len()), (2 * S, 4));
+    assert!(level(&hear(&new, 0), 1_000.0) < 0.001);
+    assert!((level(&hear(&new, 2), 1_000.0) - 0.1).abs() < 0.01);
+}
+
+#[test]
 fn a_shared_clip_holds_nothing_that_was_muted() {
     let c = clip();
     let mix = remix(

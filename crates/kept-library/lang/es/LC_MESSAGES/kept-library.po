@@ -12,9 +12,6 @@ msgstr "Calidad de grabación"
 msgid "Favorite"
 msgstr "Favorito"
 
-msgid "Search clips"
-msgstr "Buscar clips"
-
 msgid "Open folder"
 msgstr "Abrir carpeta"
 
@@ -26,12 +23,6 @@ msgstr "Todavía no hay favoritos"
 
 msgid "No clips match"
 msgstr "Ningún clip coincide"
-
-msgid "Play a game and press {} to keep the last {} seconds."
-msgstr "Juega a algo y pulsa {} para guardar los últimos {} segundos."
-
-msgid "Forward"
-msgstr "Adelante"
 
 msgid "Quality"
 msgstr "Calidad"
@@ -84,14 +75,8 @@ msgstr "Todo el sonido del sistema"
 msgid "Game"
 msgstr "Juego"
 
-msgid "Voice chat"
-msgstr "Chat de voz"
-
 msgid "Volume of {}"
 msgstr "Volumen de {}"
-
-msgid "Solo"
-msgstr "Solo"
 
 msgid "Back"
 msgstr "Volver"
@@ -108,20 +93,11 @@ msgstr "Reducir tamaño"
 msgid "Save"
 msgstr "Guardar"
 
-msgid "Export"
-msgstr "Exportar"
-
 msgid "Pause"
 msgstr "Pausar"
 
 msgid "Play"
 msgstr "Reproducir"
-
-msgid "Keeps {}"
-msgstr "Conserva {}"
-
-msgid "Listen to"
-msgstr "Escuchar"
 
 msgid "As recorded"
 msgstr "Como se grabó"
@@ -141,17 +117,11 @@ msgstr "Olvidar {}"
 msgid "Save these sounds as a choice"
 msgstr "Guardar estos sonidos como opción"
 
-msgid "Solo only changes what you hear now."
-msgstr "Solo cambia lo que oyes ahora."
-
 msgid "This clip has no separate app sounds."
 msgstr "Este clip no tiene sonidos de apps por separado."
 
 msgid "Saving the new sound"
 msgstr "Guardando el nuevo sonido"
-
-msgid "Exporting the clip"
-msgstr "Exportando el clip"
 
 msgid "Making the clip smaller"
 msgstr "Reduciendo el tamaño del clip"
@@ -194,9 +164,6 @@ msgstr "La mejor calidad, ocupe lo que ocupe"
 
 msgid "Saved"
 msgstr "Guardado"
-
-msgid "Exported, ready to share"
-msgstr "Exportado, listo para compartir"
 
 msgid "Now smaller: {}. The original is in the Recycle Bin."
 msgstr "Ahora ocupa menos: {}. El original está en la papelera."
@@ -250,16 +217,7 @@ msgid "Name"
 msgstr "Nombre"
 
 msgid "Settings"
-msgstr "Configuración"
-
-msgid "RECORDING"
-msgstr "GRABACIÓN"
-
-msgid "STORAGE"
-msgstr "ALMACENAMIENTO"
-
-msgid "APP"
-msgstr "APP"
+msgstr "Ajustes"
 
 msgid "Clip keys"
 msgstr "Teclas de clip"
@@ -432,9 +390,6 @@ msgstr "Grabar el escritorio"
 msgid "Screenshot"
 msgstr "Captura"
 
-msgid "Screenshots"
-msgstr "Capturas"
-
 msgid "Other keys"
 msgstr "Otras teclas"
 
@@ -464,3 +419,192 @@ msgstr "{} clips"
 
 msgid "All games"
 msgstr "Todos los juegos"
+
+msgid "Listen only to {}"
+msgstr "Escuchar solo {}"
+
+msgid "Mute {}"
+msgstr "Silenciar {}"
+
+msgid "Unmute {}"
+msgstr "Volver a oír {}"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "Choose what is heard"
+msgstr "Elegir qué se oye"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Save as a new clip"
+msgstr "Guardar como clip nuevo"
+
+msgid "Details"
+msgstr "Detalles"
+
+msgid "Change the name"
+msgstr "Cambiar el nombre"
+
+msgid "Recorded"
+msgstr "Grabado"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Shared"
+msgstr "Compartido"
+
+msgid "Not shared yet"
+msgstr "Todavía no se ha compartido"
+
+msgid "Copied for Discord, {}"
+msgstr "Copiado para Discord, {}"
+
+msgid "Delete clip"
+msgstr "Eliminar clip"
+
+msgid "No Nitro needed"
+msgstr "Sin Nitro"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Full quality"
+msgstr "Calidad completa"
+
+msgid "Drag this into your chat"
+msgstr "Arrastra esto a tu chat"
+
+msgid "Making a copy that fits"
+msgstr "Haciendo una copia que quepa"
+
+msgid "{}. It fits the 20 MB limit."
+msgstr "{}. Cabe en el límite de 20 MB."
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Copy clip"
+msgstr "Copiar clip"
+
+msgid "Then press Ctrl+V in Discord."
+msgstr "Después pulsa Ctrl+V en Discord."
+
+msgid "This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself."
+msgstr "Es demasiado largo para el límite de 20 MB de Discord. Quédate con una parte más corta y la copia se hará sola."
+
+msgid "The copy could not be made."
+msgstr "No se pudo hacer la copia."
+
+msgid "Try again"
+msgstr "Reintentar"
+
+msgid "Saves the part you keep, with the sounds you chose, in the same quality."
+msgstr "Guarda la parte que conservas, con los sonidos que elegiste y la misma calidad."
+
+msgid "Save file"
+msgstr "Guardar archivo"
+
+msgid "Save changes"
+msgstr "Guardar cambios"
+
+msgid "Start clip here"
+msgstr "Empezar aquí"
+
+msgid "End clip here"
+msgstr "Terminar aquí"
+
+msgid "Save picture"
+msgstr "Guardar imagen"
+
+msgid "You hear only part of it"
+msgstr "Oyes solo una parte"
+
+msgid "Keeping {} s"
+msgstr "Conservas {} s"
+
+msgid "Saving the file"
+msgstr "Guardando el archivo"
+
+msgid "Saving the new clip"
+msgstr "Guardando el clip nuevo"
+
+msgid "Pictures"
+msgstr "Capturas"
+
+msgid "Newest"
+msgstr "Más nuevos"
+
+msgid "Oldest"
+msgstr "Más antiguos"
+
+msgid "Biggest"
+msgstr "Más grandes"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "used by Kept"
+msgstr "usa Kept"
+
+msgid "free"
+msgstr "libres"
+
+msgid "Long recordings"
+msgstr "Grabaciones largas"
+
+msgid "Saved files"
+msgstr "Archivos guardados"
+
+msgid "Drive {}"
+msgstr "Disco {}"
+
+msgid "of {}"
+msgstr "de {}"
+
+msgid "Show biggest first"
+msgstr "Ver primero los más grandes"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "{} apps"
+msgstr "{} apps"
+
+msgid "Copy for Discord"
+msgstr "Copiar para Discord"
+
+msgid "Making a copy, {}%"
+msgstr "Haciendo una copia, {}%"
+
+msgid "Open a game. When something good happens, press"
+msgstr "Abre un juego. Cuando pase algo bueno, pulsa"
+
+msgid "and the last {} seconds will be here."
+msgstr "y los últimos {} segundos estarán aquí."
+
+msgid "File saved, ready to share"
+msgstr "Archivo guardado, listo para compartir"
+
+msgid "Copied. Press Ctrl+V in Discord."
+msgstr "Copiado. Pulsa Ctrl+V en Discord."
+
+msgid "This is too long for Discord's 20 MB limit. Open it and keep a shorter part."
+msgstr "Es demasiado largo para el límite de 20 MB de Discord. Ábrelo y quédate con una parte más corta."
+
+msgid "Saved as a new clip"
+msgstr "Guardado como clip nuevo"
+
+msgid "Picture saved"
+msgstr "Imagen guardada"
+
+msgid "Recording"
+msgstr "Grabación"
+
+msgid "Storage"
+msgstr "Almacenamiento"
+
+msgid "App"
+msgstr "Aplicación"

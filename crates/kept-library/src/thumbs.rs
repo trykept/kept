@@ -1,14 +1,13 @@
 //! Makes the pictures of the cards on one quiet thread, newest request first.
 
 use kept_core::mp4;
-use kept_library::names;
 use kept_platform::Pictures;
 use slint::{Rgb8Pixel, SharedPixelBuffer};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 
 /// More than fit on a screen. Older requests have been scrolled past.
-const WAITING: usize = 60;
+const WAITING: usize = 150;
 
 pub type Pixels = SharedPixelBuffer<Rgb8Pixel>;
 
@@ -22,8 +21,8 @@ pub fn pixels(p: &kept_platform::Picture) -> Pixels {
     out
 }
 
-/// The picture at the first keyframe after a third of the clip, and the clip's length.
-fn make(path: &Path) -> Option<(Option<Pixels>, String)> {
+/// The picture at the first keyframe after a third of the clip.
+fn make(path: &Path) -> Option<Pixels> {
     let clip = mp4::open_clip(path).ok()?;
     let length = clip.end - clip.start;
     let at = clip.video.iter().find(|p| p.keyframe && p.pts - clip.start >= length / 3);
@@ -32,11 +31,11 @@ fn make(path: &Path) -> Option<(Option<Pixels>, String)> {
         p.seek(at)?;
         p.next(0)
     });
-    Some((picture.ok().flatten().as_ref().map(pixels), names::length(length)))
+    picture.ok().flatten().as_ref().map(pixels)
 }
 
 impl Thumbs {
-    pub fn start(done: impl Fn(PathBuf, Option<Pixels>, String) + Send + 'static) -> Self {
+    pub fn start(done: impl Fn(PathBuf, Option<Pixels>) + Send + 'static) -> Self {
         let shared = Arc::new((Mutex::new(Vec::<PathBuf>::new()), Condvar::new()));
         let s = shared.clone();
         std::thread::spawn(move || loop {
@@ -50,9 +49,8 @@ impl Thumbs {
                     list = l;
                 }
             };
-            if let Some((picture, length)) = make(&next) {
-                done(next, picture, length);
-            }
+            let picture = make(&next);
+            done(next, picture);
         });
         Self(shared)
     }

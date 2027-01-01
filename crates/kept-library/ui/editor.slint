@@ -1,5 +1,5 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
-import { Look, Words, Button, Switch, Volume } from "parts.slint";
+import { Look, Words, Button, MenuItem, MenuBack, Grip, WindowButtons } from "parts.slint";
 
 export enum Source { app, game, voice, microphone, others, system }
 
@@ -10,19 +10,33 @@ export struct Sound {
     volume: int,
     solo: bool,
     wave: image,
+    icon: image,
 }
 
 export enum ChoiceKind { recorded, game, game-and-chat, everything, saved }
 
 export struct Choice { kind: ChoiceKind, name: string, chosen: bool }
 
-export enum Work { none, saving, exporting, shrinking }
+export enum Work { none, saving, exporting, shrinking, cutting }
+
+export enum Place { discord, file }
+
+// The copy for Discord.
+export enum Ready { making, done, too-long, failed }
 
 export global Editor {
     in property <string> title;
-    in property <string> details;
+    in property <string> game;
+    in property <string> recorded;
+    in property <string> day;
+    in property <string> quality;
+    in property <string> size;
+    // When it was last copied for Discord. Empty for never.
+    in property <string> shared;
     in property <bool> favorite;
     in property <image> picture;
+    in property <image> thumb;
+    in property <[image]> film;
     in property <bool> playing;
     // Seconds.
     in property <float> length: 1;
@@ -35,6 +49,12 @@ export global Editor {
     in property <bool> any-solo;
     in property <Work> work: Work.none;
     in property <float> progress;
+    in property <bool> sharing;
+    in-out property <Place> place: Place.discord;
+    in property <Ready> ready: Ready.making;
+    in property <float> copied-part;
+    in property <string> copy-size;
+    in property <bool> copied;
     callback back();
     callback play();
     callback seek(float);
@@ -48,66 +68,102 @@ export global Editor {
     callback flip-favorite();
     callback show-file();
     callback save();
+    callback save-new();
+    callback save-picture();
     callback export();
     callback stop();
+    callback share(bool);
+    callback copy();
+    callback drag();
+
+    public pure function choice-name(c: Choice) -> string {
+        c.kind == ChoiceKind.recorded ? @tr("As recorded") : c.kind == ChoiceKind.game ? @tr("Only the game") : c.kind == ChoiceKind.game-and-chat ? @tr("Game and voice chat") : c.kind == ChoiceKind.everything ? @tr("Everything") : c.name
+    }
+    // "0:20.5", since a second is a long time in a game.
+    public pure function exact(s: float) -> string {
+        floor(s / 60) + ":" + (mod(floor(s), 60) < 10 ? "0" : "") + mod(floor(s), 60) + "." + mod(floor(s * 10 + 0.01), 10)
+    }
 }
 
-component Trim {
-    property <length> reach: self.width - 24px;
-    pure function at(seconds: float) -> length { 12px + reach * (seconds / max(0.001, Editor.length)) }
-    pure function seconds(x: length) -> float { clamp((x - 12px) / reach, 0, 1) * Editor.length }
-    height: 44px;
-    Rectangle { x: 12px; width: root.reach; y: 8px; height: 28px; background: Look.raised; }
+// A small button with only an icon, inside a row.
+component Small {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> lit;
+    in property <color> color: Look.quiet;
+    callback clicked;
+    width: 24px;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: keys;
     Rectangle {
-        x: root.at(Editor.from);
-        width: root.at(Editor.to) - root.at(Editor.from);
-        y: 8px;
-        height: 28px;
-        background: Look.accent.with-alpha(0.35);
-        border-width: 2px;
+        border-radius: 5px;
+        background: touch.has-hover ? #3a3a44 : transparent;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: Look.text;
+    }
+    Image { width: 17px; height: 17px; source: root.icon; colorize: root.lit ? Look.accent : touch.has-hover ? Look.text : root.color; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        width: 0px;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+// A thin volume line, from 0 to 150 percent. It rests at 100, the volume it was recorded at.
+component Level {
+    in property <int> value;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback changed-to(int);
+    property <length> reach: root.width - 11px;
+    height: 16px;
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 150;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.changed-to(min(150, root.value + 5)); }
+    accessible-action-decrement => { root.changed-to(max(0, root.value - 5)); }
+    accessible-action-set-value(v) => { if (v.is-float()) { root.changed-to(round(clamp(v.to-float(), 0, 150))); } }
+    forward-focus: keys;
+    Rectangle { x: 0; y: 7px; height: 3px; border-radius: 1.5px; background: #4a4a55; }
+    Rectangle { x: 0; y: 7px; height: 3px; border-radius: 1.5px; width: knob.x + 5px; background: root.enabled ? #cfc9ff : #6a6a75; }
+    Rectangle { x: 5px + root.reach * (100 / 150); y: 5px; width: 1px; height: 7px; background: #77778a; }
+    knob := Rectangle {
+        x: root.reach * min(1, root.value / 150);
+        y: 3px;
+        width: 11px;
+        height: 11px;
+        border-radius: 5.5px;
+        background: root.enabled ? Look.text : Look.quiet;
+        border-width: keys.has-focus ? 3px : 0px;
         border-color: Look.accent;
     }
     TouchArea {
+        function go() {
+            root.changed-to(
+                abs(clamp((self.mouse-x - 5px) / root.reach, 0, 1) * 150 - 100) < 6 ? 100
+                : round(clamp((self.mouse-x - 5px) / root.reach, 0, 1) * 150));
+        }
         mouse-cursor: pointer;
-        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Editor.seek(root.seconds(self.mouse-x)); } }
-        moved => { Editor.seek(root.seconds(self.mouse-x)); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.go(); } }
+        moved => { self.go(); }
     }
-    Rectangle { x: root.at(Editor.position) - 1px; width: 2px; y: 2px; height: 40px; background: Look.text; }
-    for is-end in [false, true]: handle := Rectangle {
-        x: is-end ? root.at(Editor.to) : root.at(Editor.from) - 12px;
-        y: 8px;
-        width: 12px;
-        height: 28px;
-        border-radius: 3px;
-        background: grip.has-hover || grip.pressed || keys.has-focus ? Look.accent-more : Look.accent;
-        accessible-role: slider;
-        accessible-label: is-end ? @tr("End of the clip") : @tr("Start of the clip");
-        accessible-value: is-end ? Editor.to : Editor.from;
-        accessible-value-minimum: 0;
-        accessible-value-maximum: Editor.length;
-        function move(s: float) {
-            if (is-end) {
-                Editor.to = clamp(s, min(Editor.length, Editor.from + 1), Editor.length);
-                Editor.seek(Editor.to);
-            } else {
-                Editor.from = clamp(s, 0, max(0, Editor.to - 1));
-                Editor.seek(Editor.from);
-            }
-        }
-        Rectangle { width: 2px; height: 12px; background: #14121F; }
-        grip := TouchArea {
-            mouse-cursor: ew-resize;
-            moved => { handle.move(root.seconds(handle.x + self.mouse-x + (is-end ? -6px : 6px))); }
-            pointer-event(e) => { if (e.kind == PointerEventKind.up) { Editor.trimmed(); } }
-        }
-        keys := FocusScope {
-            width: 0px;
-            focus-on-click: false;
-            key-pressed(e) => {
-                if (e.text == Key.LeftArrow) { handle.move((is-end ? Editor.to : Editor.from) - 1); Editor.trimmed(); return accept; }
-                if (e.text == Key.RightArrow) { handle.move((is-end ? Editor.to : Editor.from) + 1); Editor.trimmed(); return accept; }
-                reject
-            }
+    keys := FocusScope {
+        focus-on-click: false;
+        width: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.LeftArrow) { root.changed-to(max(0, root.value - 5)); return accept; }
+            if (e.text == Key.RightArrow) { root.changed-to(min(150, root.value + 5)); return accept; }
+            reject
         }
     }
 }
@@ -115,164 +171,451 @@ component Trim {
 component SoundRow {
     in property <Sound> sound;
     in property <int> index;
+    in property <length> label-width;
     property <string> name: sound.source == Source.microphone ? @tr("Microphone") : sound.source == Source.others ? @tr("Other apps") : sound.source == Source.system ? @tr("All system sound") : sound.name;
     property <bool> heard: sound.on && (!Editor.any-solo || sound.solo);
-    height: 46px;
-    HorizontalLayout {
-        spacing: 14px;
-        VerticalLayout {
-            alignment: center;
-            Switch { on: root.sound.on; label: root.name; toggled => { Editor.toggle(root.index); } }
-        }
-        VerticalLayout {
-            width: 150px;
-            alignment: center;
-            Words { text: root.name; color: root.sound.on ? Look.text : Look.quiet; font-weight: 600; }
-            if root.sound.source == Source.game || root.sound.source == Source.voice: Words {
-                text: root.sound.source == Source.game ? @tr("Game") : @tr("Voice chat");
-                color: Look.quiet;
-                font-size: 12px;
+    height: 40px;
+    Rectangle {
+        x: 0;
+        width: root.label-width;
+        border-radius: 6px;
+        background: Look.raised;
+        HorizontalLayout {
+            padding-left: 9px;
+            padding-right: 5px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 5px;
+                    background: root.sound.icon.width > 0 ? transparent : #3a3a44;
+                    opacity: root.heard ? 1 : 0.45;
+                    if root.sound.icon.width > 0: Image { width: 24px; height: 24px; source: root.sound.icon; image-rendering: smooth; }
+                    if root.sound.icon.width == 0: Image {
+                        width: 15px;
+                        height: 15px;
+                        source: root.sound.source == Source.game ? @image-url("icons/pad.svg") : root.sound.source == Source.microphone ? @image-url("icons/mic.svg") : @image-url("icons/volume.svg");
+                        colorize: Look.text;
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
+                Words { text: root.name; font-size: 13px; font-weight: 600; color: root.heard ? Look.text : Look.quiet; }
+                Level { value: root.sound.volume; enabled: root.heard; label: @tr("Volume of {}", root.name); changed-to(v) => { Editor.volume(root.index, v); } }
+            }
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                VerticalLayout { alignment: center; Small { icon: @image-url("icons/solo.svg"); lit: root.sound.solo; color: #77778a; label: @tr("Listen only to {}", root.name); clicked => { Editor.solo(root.index); } } }
+                VerticalLayout { alignment: center; Small { icon: root.sound.on ? @image-url("icons/volume.svg") : @image-url("icons/muted.svg"); label: root.sound.on ? @tr("Mute {}", root.name) : @tr("Unmute {}", root.name); clicked => { Editor.toggle(root.index); } } }
             }
         }
-        wave := Rectangle {
-            horizontal-stretch: 1;
-            min-width: 80px;
-            Rectangle { y: parent.height / 2; height: 1px; background: Look.line; }
-            Image {
-                width: 100%;
-                height: 100%;
-                source: root.sound.wave;
-                image-fit: fill;
-                colorize: root.heard ? Look.accent : #4A4D57;
-            }
-            Rectangle {
-                x: parent.width * min(1, Editor.position / max(0.001, Editor.length));
-                width: 1px;
-                background: Look.text;
+    }
+    Rectangle {
+        x: root.label-width + 8px;
+        width: parent.width - self.x;
+        border-radius: 4px;
+        background: Look.lane;
+        Rectangle { y: parent.height / 2; height: 1px; background: Look.line; }
+        Image { width: 100%; height: 100%; source: root.sound.wave; image-fit: fill; colorize: root.heard ? #b9afff : #4a4a55; }
+    }
+}
+
+// The pictures, every app's sound, and one frame around the part that is kept.
+component Timeline {
+    property <length> label-width: 196px;
+    property <length> left: label-width + 8px;
+    // Room for the scroll bar, when there is one.
+    property <length> reach: self.width - left - (full > most ? 14px : 0px);
+    property <length> full: 57px + max(1, Editor.sounds.length) * 45px - 5px;
+    // What is on screen without scrolling.
+    property <length> most: 57px + 5 * 45px - 5px;
+    height: min(full, most) + 10px;
+    pure function at(seconds: float) -> length { left + reach * (seconds / max(0.001, Editor.length)) }
+    pure function seconds(x: length) -> float { clamp((x - left) / reach, 0, 1) * Editor.length }
+    ScrollView {
+        x: 0;
+        y: 10px;
+        width: 100%;
+        height: parent.height - 10px;
+        content-width: self.width;
+        content-height: root.full;
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: root.label-width;
+            height: 52px;
+            border-radius: 6px;
+            background: Look.raised;
+            HorizontalLayout {
+                padding-left: 11px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Image { width: 20px; height: 20px; source: @image-url("icons/movie.svg"); colorize: Look.text; } }
+                Words { text: @tr("Video"); font-weight: 600; vertical-alignment: center; }
             }
         }
-        VerticalLayout {
-            width: 130px;
-            alignment: center;
-            Volume {
-                value: root.sound.volume;
-                enabled: root.sound.on;
-                label: @tr("Volume of {}", root.name);
-                changed-to(v) => { Editor.volume(root.index, v); }
+        Rectangle {
+            x: root.left;
+            y: 0;
+            width: root.reach;
+            height: 52px;
+            background: Look.lane;
+            HorizontalLayout {
+                for p in Editor.film: Rectangle { horizontal-stretch: 1; preferred-width: 1px; clip: true; Image { width: 100%; height: 100%; source: p; image-fit: cover; } }
             }
         }
-        Words { width: 42px; text: root.sound.volume + "%"; color: Look.quiet; font-size: 12px; vertical-alignment: center; horizontal-alignment: right; }
-        VerticalLayout {
-            alignment: center;
-            Button { height: 28px; text: @tr("Solo"); chosen: root.sound.solo; clicked => { Editor.solo(root.index); } }
+        for s[i] in Editor.sounds: SoundRow { x: 0; y: 57px + i * 45px; width: root.left + root.reach; label-width: root.label-width; sound: s; index: i; }
+        if Editor.sounds.length == 0: Words { x: 0; y: 57px; height: 40px; width: 100%; text: @tr("This clip has no separate app sounds."); color: Look.quiet; vertical-alignment: center; }
+        Rectangle { x: root.left; y: 0; width: root.at(Editor.from) - root.left; height: root.full; background: #18181cc8; }
+        Rectangle { x: root.at(Editor.to); y: 0; width: root.left + root.reach - self.x; height: root.full; background: #18181cc8; }
+        TouchArea {
+            x: root.left;
+            width: root.reach;
+            height: root.full;
+            mouse-cursor: pointer;
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { Editor.seek(root.seconds(self.x + self.mouse-x)); } }
+            moved => { Editor.seek(root.seconds(self.x + self.mouse-x)); }
+        }
+        Rectangle {
+            x: root.at(Editor.from);
+            y: 0;
+            width: root.at(Editor.to) - self.x;
+            height: root.full;
+            border-width: 2px;
+            border-color: Look.accent;
+            border-radius: 6px;
+        }
+        for is-end in [false, true]: handle := Rectangle {
+            x: is-end ? max(root.at(Editor.to) - 13px, root.at(Editor.from) + 13px) : root.at(Editor.from);
+            y: 0;
+            width: 13px;
+            height: root.full;
+            border-top-left-radius: is-end ? 0px : 6px;
+            border-bottom-left-radius: is-end ? 0px : 6px;
+            border-top-right-radius: is-end ? 6px : 0px;
+            border-bottom-right-radius: is-end ? 6px : 0px;
+            background: grip.has-hover || grip.pressed || keys.has-focus ? Look.accent-more : Look.accent;
+            accessible-role: slider;
+            accessible-label: is-end ? @tr("End of the clip") : @tr("Start of the clip");
+            accessible-value: is-end ? Editor.to : Editor.from;
+            accessible-value-minimum: 0;
+            accessible-value-maximum: Editor.length;
+            function move(s: float) {
+                if (is-end) {
+                    Editor.to = clamp(s, min(Editor.length, Editor.from + 1), Editor.length);
+                    Editor.seek(Editor.to);
+                } else {
+                    Editor.from = clamp(s, 0, max(0, Editor.to - 1));
+                    Editor.seek(Editor.from);
+                }
+            }
+            Rectangle { width: 2px; height: 18px; background: Look.on-accent; }
+            grip := TouchArea {
+                mouse-cursor: ew-resize;
+                moved => { handle.move(root.seconds(handle.x + self.mouse-x + (is-end ? 6px : -6px))); }
+                pointer-event(e) => { if (e.kind == PointerEventKind.up) { Editor.trimmed(); } }
+            }
+            keys := FocusScope {
+                width: 0px;
+                focus-on-click: false;
+                key-pressed(e) => {
+                    if (e.text == Key.LeftArrow) { handle.move((is-end ? Editor.to : Editor.from) - 1); Editor.trimmed(); return accept; }
+                    if (e.text == Key.RightArrow) { handle.move((is-end ? Editor.to : Editor.from) + 1); Editor.trimmed(); return accept; }
+                    reject
+                }
+            }
+        }
+        Rectangle { x: root.at(Editor.position) - 1px; y: 0; width: 2px; height: root.full; background: Look.text; }
+    }
+    Path { x: root.at(Editor.position) - 6px; y: 3px; width: 12px; height: 7px; viewbox-width: 12; viewbox-height: 7; fill: Look.text; commands: "M0 0L12 0L6 7Z"; }
+}
+
+component SoundChoice {
+    in property <bool> narrow;
+    callback ask-name;
+    Button {
+        plain: true;
+        icon: @image-url("icons/volume.svg");
+        text: root.narrow ? "" : @tr("Sound");
+        label: @tr("Choose what is heard");
+        enabled: Editor.sounds.length > 0;
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: -self.height - 6px;
+        width: 280px;
+        height: (Editor.choices.length + 1) * 38px + 21px;
+        MenuBack {
+            VerticalLayout {
+                padding: 6px;
+                for c[i] in Editor.choices: HorizontalLayout {
+                    MenuItem { horizontal-stretch: 1; text: Editor.choice-name(c); chosen: c.chosen; clicked => { Editor.choose(i); } }
+                    if c.kind == ChoiceKind.saved: Button { width: 34px; height: 38px; plain: true; icon: @image-url("icons/close.svg"); label: @tr("Forget {}", c.name); clicked => { Editor.forget(i); } }
+                }
+                VerticalLayout { padding-top: 4px; padding-bottom: 4px; Rectangle { height: 1px; background: #3a3a44; } }
+                MenuItem { flat: true; icon: @image-url("icons/plus.svg"); text: @tr("Save these sounds as a choice"); clicked => { root.ask-name(); } }
+            }
         }
     }
 }
 
-export component EditorPage {
+component Fact inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    height: 33px;
+    spacing: 12px;
+    Words { text: root.name; color: Look.quiet; vertical-alignment: center; horizontal-stretch: 0; }
+    if root.value != "": Words { text: root.value; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1; }
+    @children
+}
+
+component Details {
+    callback ask-delete;
+    callback ask-smaller;
+    callback done;
+    property <bool> naming;
+    VerticalLayout {
+        padding-bottom: 14px;
+        Button { height: 46px; main: true; icon: @image-url("icons/share.svg"); text: @tr("Share"); clicked => { Editor.share(true); } }
+        Rectangle { height: 8px; }
+        Button { height: 46px; text: @tr("Save as a new clip"); clicked => { Editor.save-new(); } }
+        Rectangle { height: 22px; }
+        Words { text: @tr("Details"); font-weight: 700; height: 30px; }
+        if !root.naming: Fact {
+            name: @tr("Name");
+            value: Editor.title;
+            VerticalLayout { alignment: center; Small { icon: @image-url("icons/pen.svg"); color: Look.text; label: @tr("Change the name"); clicked => { root.naming = true; } } }
+        }
+        if root.naming: HorizontalLayout {
+            height: 33px;
+            edit := LineEdit {
+                property <string> before;
+                init => { self.before = Editor.title; self.text = Editor.title; self.focus(); self.select-all(); }
+                // Saved at once, since leaving can take the box away without a word.
+                edited(t) => { Editor.renamed(t); }
+                accessible-label: @tr("Name");
+                accepted => { root.naming = false; root.done(); }
+                changed has-focus => { if (!self.has-focus && root.naming) { root.naming = false; } }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { Editor.renamed(self.before); root.naming = false; root.done(); return accept; }
+                    reject
+                }
+            }
+        }
+        Fact {
+            name: @tr("Favorite");
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout { alignment: center; Small { icon: Editor.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg"); color: Editor.favorite ? Look.star : Look.text; label: @tr("Favorite"); clicked => { Editor.flip-favorite(); } } }
+        }
+        Fact { name: @tr("Game"); value: Editor.game; }
+        Fact { name: @tr("Recorded"); value: Editor.recorded; }
+        Fact { name: @tr("Quality"); value: Editor.quality; }
+        Fact { name: @tr("Size"); value: Editor.size; }
+        Rectangle { height: 10px; }
+        Rectangle { height: 1px; background: Look.line; }
+        Rectangle { height: 14px; }
+        Words { text: @tr("Shared"); font-weight: 700; height: 30px; }
+        Words { text: Editor.shared == "" ? @tr("Not shared yet") : @tr("Copied for Discord, {}", Editor.shared); color: Look.quiet; }
+        Rectangle { vertical-stretch: 1; }
+        Button { height: 36px; plain: true; icon: @image-url("icons/folder.svg"); text: @tr("Show in folder"); clicked => { Editor.show-file(); } }
+        Button { height: 36px; plain: true; icon: @image-url("icons/movie.svg"); text: @tr("Make smaller"); clicked => { root.ask-smaller(); } }
+        Button { height: 36px; plain: true; danger: true; icon: @image-url("icons/trash.svg"); text: @tr("Delete clip"); clicked => { root.ask-delete(); } }
+    }
+}
+
+component PlaceRow {
+    in property <image> icon;
+    in property <color> back;
+    in property <string> name;
+    in property <string> note;
+    in property <bool> chosen;
+    callback clicked;
+    height: 46px;
+    accessible-role: button;
+    accessible-label: name + ", " + note;
+    accessible-checkable: true;
+    accessible-checked: chosen;
+    accessible-action-default => { root.clicked(); }
+    Rectangle { border-radius: 7px; background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 30px; height: 30px; border-radius: 7px; background: root.back; Image { width: 18px; height: 18px; source: root.icon; colorize: white; } }
+        }
+        Words { text: root.name; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+        Words { text: root.note; color: Look.quiet; vertical-alignment: center; horizontal-stretch: 0; }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Sharing {
+    VerticalLayout {
+        alignment: start;
+        spacing: 0px;
+        HorizontalLayout {
+            alignment: start;
+            Button { height: 40px; plain: true; icon: @image-url("icons/back.svg"); text: @tr("Share"); label: @tr("Back"); clicked => { Editor.share(false); } }
+        }
+        PlaceRow { icon: @image-url("icons/discord.svg"); back: #5865f2; name: "Discord"; note: @tr("No Nitro needed"); chosen: Editor.place == Place.discord; clicked => { Editor.place = Place.discord; } }
+        PlaceRow { icon: @image-url("icons/folder.svg"); back: #3a3a44; name: @tr("File"); note: @tr("Full quality"); chosen: Editor.place == Place.file; clicked => { Editor.place = Place.file; } }
+        Rectangle { height: 16px; }
+        if Editor.place == Place.discord && (Editor.ready == Ready.making || Editor.ready == Ready.done): VerticalLayout {
+            spacing: 12px;
+            box := Rectangle {
+                height: (self.width - 16px) * 9 / 16 + 48px;
+                border-radius: Look.corner;
+                border-width: drag.has-hover && Editor.ready == Ready.done ? 2px : 1px;
+                border-color: drag.has-hover && Editor.ready == Ready.done ? Look.accent : #4a4a55;
+                Image { x: 8px; y: 8px; width: parent.width - 16px; height: self.width * 9 / 16; source: Editor.thumb; image-fit: cover; opacity: Editor.ready == Ready.done ? 1 : 0.4; }
+                Words { y: parent.height - 38px; height: 36px; width: 100%; horizontal-alignment: center; vertical-alignment: center; font-weight: 600; text: Editor.ready == Ready.done ? @tr("Drag this into your chat") : @tr("Making a copy that fits"); }
+                drag := TouchArea {
+                    property <bool> going;
+                    mouse-cursor: Editor.ready == Ready.done ? grab : default;
+                    pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.going = false; } }
+                    moved => {
+                        if (self.pressed && !self.going && Editor.ready == Ready.done && abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px) {
+                            self.going = true;
+                            Editor.drag();
+                        }
+                    }
+                }
+            }
+            // As high as the line that takes its place, so the button below stays where it is.
+            if Editor.ready == Ready.making: Rectangle {
+                height: 20px;
+                Rectangle {
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Look.raised-more;
+                    Rectangle { x: 0; width: parent.width * clamp(Editor.copied-part, 0.02, 1); border-radius: 3px; background: Look.accent; }
+                }
+            }
+            if Editor.ready == Ready.done: HorizontalLayout {
+                height: 20px;
+                spacing: 8px;
+                VerticalLayout { alignment: center; Image { width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: Look.good; } }
+                Words { horizontal-stretch: 1; vertical-alignment: center; text: @tr("{}. It fits the 20 MB limit.", Editor.copy-size); }
+            }
+            Button { height: 46px; main: true; icon: @image-url("icons/copy.svg"); text: Editor.copied ? @tr("Copied") : @tr("Copy clip"); enabled: Editor.ready == Ready.done; clicked => { Editor.copy(); } }
+            Words { horizontal-alignment: center; color: Look.quiet; wrap: word-wrap; text: @tr("Then press Ctrl+V in Discord."); }
+        }
+        if Editor.place == Place.discord && (Editor.ready == Ready.too-long || Editor.ready == Ready.failed): VerticalLayout {
+            spacing: 12px;
+            HorizontalLayout { alignment: center; Image { width: 96px; height: 99px; source: @image-url("ghost/worried.svg"); } }
+            Words { horizontal-alignment: center; wrap: word-wrap; text: Editor.ready == Ready.too-long ? @tr("This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself.") : @tr("The copy could not be made."); }
+            if Editor.ready == Ready.failed: Button { height: 40px; text: @tr("Try again"); clicked => { Editor.share(true); } }
+        }
+        if Editor.place == Place.file: VerticalLayout {
+            spacing: 12px;
+            Words { wrap: word-wrap; color: Look.quiet; text: @tr("Saves the part you keep, with the sounds you chose, in the same quality."); }
+            Button { height: 46px; main: true; icon: @image-url("icons/folder.svg"); text: @tr("Save file"); clicked => { Editor.export(); } }
+        }
+    }
+}
+
+export component EditorPage inherits Rectangle {
     callback ask-delete;
     callback ask-smaller;
     callback ask-name;
+    property <length> side: self.width < 1100px ? 272px : 292px;
+    property <length> main-width: self.width - side - 72px;
+    background: Look.panel;
     forward-focus: keys;
     keys := FocusScope {
         key-pressed(e) => {
             if (Editor.work != Work.none) { return accept; }
             if (e.text == " ") { Editor.play(); return accept; }
-            if (e.text == Key.Escape) { Editor.back(); return accept; }
+            if (e.text == Key.Escape) { if (Editor.sharing) { Editor.share(false); } else { Editor.back(); } return accept; }
             if (e.text == Key.LeftArrow) { Editor.seek(max(0, Editor.position - 2)); return accept; }
             if (e.text == Key.RightArrow) { Editor.seek(min(Editor.length, Editor.position + 2)); return accept; }
             reject
         }
     }
-    VerticalLayout {
-        padding: 14px;
-        spacing: 10px;
+    header := Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 52px;
+        Grip { }
         HorizontalLayout {
-            spacing: 8px;
-            LineEdit {
-                horizontal-stretch: 1;
-                text: Editor.title;
-                edited(t) => { Editor.renamed(t); }
-                accepted => { keys.focus(); }
-            }
-            Button {
-                icon: Editor.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg");
-                label: @tr("Favorite");
-                clicked => { Editor.flip-favorite(); }
-            }
-            Button { icon: @image-url("icons/folder.svg"); label: @tr("Show in folder"); clicked => { Editor.show-file(); } }
-            Button { icon: @image-url("icons/trash.svg"); label: @tr("Delete"); clicked => { root.ask-delete(); } }
-            Button { text: @tr("Make smaller"); clicked => { root.ask-smaller(); } }
-            Button { text: @tr("Save"); enabled: Editor.changed; clicked => { Editor.save(); } }
-            Button { text: @tr("Export"); main: true; clicked => { Editor.export(); } }
+            padding-left: 8px;
+            spacing: 14px;
+            VerticalLayout { alignment: center; Button { height: 36px; plain: true; icon: @image-url("icons/back.svg"); text: @tr("Clips"); clicked => { Editor.back(); } } }
+            Words { text: Editor.title; font-size: 16px; font-weight: 700; vertical-alignment: center; horizontal-stretch: 0; }
+            Words { text: Editor.game + ", " + Editor.day; color: Look.quiet; vertical-alignment: center; horizontal-stretch: 1; }
+            if Editor.changed: VerticalLayout { alignment: center; Button { height: 32px; text: @tr("Save changes"); clicked => { Editor.save(); } } }
+            WindowButtons { }
         }
+    }
+    VerticalLayout {
+        x: 16px;
+        y: 52px;
+        width: root.main-width;
+        height: parent.height - 52px;
+        padding-bottom: 16px;
         Rectangle {
             vertical-stretch: 1;
-            min-height: 160px;
-            background: black;
+            min-height: 140px;
+            border-radius: 6px;
+            background: #050506;
+            clip: true;
             Image { width: 100%; height: 100%; source: Editor.picture; image-fit: contain; image-rendering: smooth; }
             TouchArea { clicked => { keys.focus(); Editor.play(); } }
         }
+        Rectangle { height: 12px; }
         HorizontalLayout {
-            spacing: 8px;
-            VerticalLayout {
-                alignment: center;
-                Button {
-                    icon: Editor.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg");
-                    label: Editor.playing ? @tr("Pause") : @tr("Play");
-                    clicked => { Editor.play(); }
-                }
+            height: 40px;
+            spacing: 4px;
+            padding-left: root.main-width < 800px ? 0px : 204px;
+            play := Rectangle {
+                width: 40px;
+                border-radius: 20px;
+                background: play-touch.has-hover ? white : #ececf1;
+                accessible-role: button;
+                accessible-label: Editor.playing ? @tr("Pause") : @tr("Play");
+                accessible-action-default => { Editor.play(); }
+                Image { width: 20px; height: 20px; source: Editor.playing ? @image-url("icons/pause.svg") : @image-url("icons/play.svg"); colorize: #18181c; }
+                play-touch := TouchArea { mouse-cursor: pointer; clicked => { keys.focus(); Editor.play(); } }
             }
-            Trim { horizontal-stretch: 1; }
-            VerticalLayout {
-                width: 104px;
-                alignment: center;
-                Words { text: Look.time(Editor.position) + " / " + Look.time(Editor.length); horizontal-alignment: right; }
-                Words { text: @tr("Keeps {}", Look.time(round(Editor.to - Editor.from))); horizontal-alignment: right; color: Look.quiet; font-size: 12px; }
-            }
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            if Editor.sounds.length > 0: Words { text: @tr("Listen to"); color: Look.quiet; vertical-alignment: center; }
-            for c[i] in Editor.choices: HorizontalLayout {
-                Button {
-                    text: c.kind == ChoiceKind.recorded ? @tr("As recorded") : c.kind == ChoiceKind.game ? @tr("Only the game") : c.kind == ChoiceKind.game-and-chat ? @tr("Game and voice chat") : c.kind == ChoiceKind.everything ? @tr("Everything") : c.name;
-                    chosen: c.chosen;
-                    clicked => { Editor.choose(i); }
-                }
-                if c.kind == ChoiceKind.saved: Button {
-                    width: 26px;
-                    icon: @image-url("icons/close.svg");
-                    label: @tr("Forget {}", c.name);
-                    clicked => { Editor.forget(i); }
-                }
-            }
-            if Editor.sounds.length > 0: Button { icon: @image-url("icons/plus.svg"); label: @tr("Save these sounds as a choice"); clicked => { root.ask-name(); } }
+            Rectangle { width: 10px; }
+            Words { text: Editor.exact(Editor.position); min-width: 50px; font-size: 15px; font-weight: 600; vertical-alignment: center; horizontal-stretch: 0; }
+            Words { text: "/ " + Look.time(Editor.length); color: Look.quiet; vertical-alignment: center; horizontal-stretch: 0; }
+            Rectangle { width: 10px; }
+            VerticalLayout { alignment: center; Button { plain: true; text: @tr("Start clip here"); enabled: Editor.position < Editor.to - 1; clicked => { Editor.from = Editor.position; Editor.trimmed(); } } }
+            VerticalLayout { alignment: center; Button { plain: true; text: @tr("End clip here"); enabled: Editor.position > Editor.from + 1; clicked => { Editor.to = Editor.position; Editor.trimmed(); } } }
+            VerticalLayout { alignment: center; Button { plain: true; icon: @image-url("icons/camera.svg"); text: root.main-width < 960px ? "" : @tr("Save picture"); label: @tr("Save picture"); clicked => { Editor.save-picture(); } } }
+            VerticalLayout { alignment: center; SoundChoice { narrow: root.main-width < 900px; ask-name => { root.ask-name(); } } }
             Words {
                 horizontal-stretch: 1;
-                text: Editor.any-solo ? @tr("Solo only changes what you hear now.") : Editor.details;
-                color: Look.quiet;
-                font-size: 12px;
                 horizontal-alignment: right;
                 vertical-alignment: center;
+                color: Look.quiet;
+                text: Editor.any-solo ? @tr("You hear only part of it") : root.main-width < 760px ? "" : @tr("Keeping {} s", round((Editor.to - Editor.from) * 10) / 10);
             }
         }
-        ScrollView {
-            content-width: self.width;
-            content-height: max(self.height, Editor.sounds.length * 46px);
-            height: min(max(1, Editor.sounds.length), 4) * 46px;
-            VerticalLayout {
-                alignment: start;
-                padding-right: 14px;
-                for s[i] in Editor.sounds: SoundRow { sound: s; index: i; }
-                if Editor.sounds.length == 0: Words {
-                    height: 46px;
-                    text: @tr("This clip has no separate app sounds.");
-                    color: Look.quiet;
-                    vertical-alignment: center;
-                }
-            }
+        Timeline { }
+    }
+    Rectangle {
+        x: parent.width - root.side - 20px;
+        y: 52px;
+        width: root.side;
+        height: parent.height - 52px;
+        if !Editor.sharing: Details {
+            width: 100%;
+            height: 100%;
+            ask-delete => { root.ask-delete(); }
+            ask-smaller => { root.ask-smaller(); }
+            done => { keys.focus(); }
         }
+        if Editor.sharing: Sharing { width: 100%; height: 100%; }
     }
     if Editor.work != Work.none: Rectangle {
         width: 100%;
@@ -282,14 +625,14 @@ export component EditorPage {
         Rectangle {
             width: 360px;
             height: box.preferred-height;
-            background: Look.panel;
+            background: Look.card;
             border-radius: 10px;
             box := VerticalLayout {
                 padding: 22px;
                 spacing: 14px;
                 Words {
                     font-weight: 600;
-                    text: Editor.work == Work.saving ? @tr("Saving the new sound") : Editor.work == Work.exporting ? @tr("Exporting the clip") : @tr("Making the clip smaller");
+                    text: Editor.work == Work.saving ? @tr("Saving the new sound") : Editor.work == Work.exporting ? @tr("Saving the file") : Editor.work == Work.cutting ? @tr("Saving the new clip") : @tr("Making the clip smaller");
                 }
                 Rectangle {
                     height: 6px;

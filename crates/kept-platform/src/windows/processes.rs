@@ -75,6 +75,11 @@ impl Processes {
         Self(out)
     }
 
+    /// Any process of a program, by its name without the extension in lower case.
+    pub fn find(&self, name: &str) -> Option<u32> {
+        self.0.iter().find(|(_, (_, n))| n == name).map(|(pid, _)| *pid)
+    }
+
     pub fn name(&self, pid: u32) -> Option<&str> {
         self.0.get(&pid).map(|(_, name)| name.as_str())
     }

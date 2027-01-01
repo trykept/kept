@@ -130,3 +130,13 @@ fn a_copy_always_fits_the_limit() {
     assert_eq!(files(d.path()), ["clip.mp4"]);
     assert!(std::fs::read(&path).unwrap() == before);
 }
+
+#[test]
+fn a_long_clip_that_already_fits_is_not_refused() {
+    let d = tempfile::tempdir().unwrap();
+    let path = clip_of(d.path(), "color=black:s=640x360:r=30:d=2,format=yuv420p");
+    let to = d.path().join("copy.mp4");
+    // Too few bytes for a new picture, and still enough for the one it has.
+    let Fitted::Done(size) = fit_into(&path, &[], None, 60_000, &to, |_| true).unwrap() else { panic!() };
+    assert!(size <= 60_000, "{size}");
+}

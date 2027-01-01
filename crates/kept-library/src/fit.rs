@@ -88,7 +88,7 @@ mod tests {
         // Encoders need even numbers.
         for w in 600..700 {
             let s = p(100, (w, 481)).unwrap().size;
-            assert!(s.0 % 2 == 0 && s.1 % 2 == 0, "{s:?}");
+            assert!(s.0.is_multiple_of(2) && s.1.is_multiple_of(2), "{s:?}");
         }
         assert_eq!(plan(DISCORD, 20_000_000, HD, 30).unwrap().fps, 30);
         // No limit to speak of: still a sensible rate.

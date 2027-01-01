@@ -95,6 +95,8 @@ pub struct AudioOptions {
     /// Part of a device name. The default device when not set.
     pub microphone: Option<String>,
     pub mic_mono: bool,
+    /// Where the icons of the apps that are heard are kept, for the library to show.
+    pub icons: Option<std::path::PathBuf>,
 }
 
 /// Apps that get a track of their own.
