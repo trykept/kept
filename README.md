@@ -72,7 +72,7 @@ Problems and ideas are welcome in [issues](https://github.com/trykept/kept/issue
 
 ## License
 
-Copyright (C) 2026-2027 gitzetazero
+Copyright (C) 2026-2027 Kept contributors
 
 [GPL-3.0-or-later](LICENSE). You can use, change and share Kept. If you share a changed version, its source must be public under the same license and keep this copyright notice.
 
