@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 pub const DOWNLOAD: &str = "https://github.com/trykept/kept/releases/latest";
 pub const WEBSITE: &str = "https://trykept.github.io/";
+/// Discord fetches it from there.
+pub const PICTURE: &str = "https://trykept.github.io/img/discord.png";
 
 /// What the user does in Kept's window, which tells the recorder. Never a clip's title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +73,7 @@ impl Presence {
             "details": cut(&self.details),
             "state": cut(&self.state),
             "timestamps": { "start": self.since },
+            "assets": { "large_image": PICTURE, "large_text": "Kept" },
             "buttons": [
                 { "label": tr!("Download Kept"), "url": DOWNLOAD },
                 { "label": tr!("Website"), "url": WEBSITE },
@@ -135,5 +138,6 @@ mod tests {
         assert_eq!(a["name"].as_str().unwrap().chars().count(), 120);
         assert_eq!(a["details"], a["name"]);
         assert_eq!(p.activity(true)["details"], PLAYING.1);
+        assert_eq!(a["assets"]["large_image"], PICTURE);
     }
 }

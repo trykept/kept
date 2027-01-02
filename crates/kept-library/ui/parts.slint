@@ -26,6 +26,38 @@ export global Look {
     }
 }
 
+// How things move. Nothing moves when Windows is told not to animate, and nothing moves for
+// longer than it takes to see it, so that an open window costs nothing.
+export global Motion {
+    in property <bool> still;
+    // The window is in front, so the ghost may float.
+    in property <bool> awake;
+    out property <duration> quick: still ? 0ms : 150ms;
+    out property <duration> usual: still ? 0ms : 320ms;
+    out property <duration> slow: still ? 0ms : 560ms;
+    // Waits its turn in a row of things.
+    public pure function turn(n: int) -> duration { still ? 0ms : min(n, 12) * 45ms }
+}
+
+// Little stars that fly out once.
+export component Sparkles {
+    property <bool> out;
+    init => { self.out = true; }
+    for c[i] in [Look.accent-more, Look.star, Look.text, Look.good, Look.accent, Look.star, Look.accent-more, Look.text, Look.good, Look.star]: star := Rectangle {
+        property <float> way: root.out ? 1 : 0;
+        property <angle> at: i * 36deg + 12deg;
+        property <length> far: (38px + mod(i * 7, 4) * 9px) * self.way;
+        animate way { duration: Motion.slow * 1.5; easing: ease-out-quart; }
+        x: (root.width - self.width) / 2 + cos(self.at) * self.far;
+        y: (root.height - self.height) / 2 + sin(self.at) * self.far;
+        width: 7px * (1.2 - self.way);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: c;
+        opacity: Motion.still ? 0 : 1 - self.way;
+    }
+}
+
 export component Words inherits Text {
     color: Look.text;
     font-size: 14px;
@@ -57,6 +89,13 @@ export component Button {
     forward-focus: keys;
 
     Rectangle {
+        property <length> squeeze: touch.pressed ? 2px : 0px;
+        animate squeeze { duration: Motion.quick; easing: ease-out-back; }
+        animate background, border-color { duration: Motion.quick; }
+        x: self.squeeze;
+        y: self.squeeze;
+        width: parent.width - 2 * self.squeeze;
+        height: parent.height - 2 * self.squeeze;
         border-radius: 6px;
         border-width: root.chosen || keys.has-focus ? 2px : 0px;
         border-color: keys.has-focus ? Look.text : Look.accent;
@@ -120,18 +159,23 @@ export component Switch {
     Rectangle {
         border-radius: 11px;
         background: root.on ? Look.accent : Look.raised-more;
+        animate background { duration: Motion.usual; }
         border-width: keys.has-focus ? 2px : 0px;
         border-color: Look.text;
     }
     Rectangle {
-        x: root.on ? 21px : 3px;
+        // Stretches under the finger, and lands a little too far before it settles.
+        x: root.on ? 37px - self.width : 3px;
         y: 3px;
-        width: 16px;
+        width: knob.pressed ? 20px : 16px;
+        animate x { duration: Motion.usual; easing: ease-out-back; }
+        animate width { duration: Motion.quick; }
+        animate background { duration: Motion.usual; }
         height: 16px;
         border-radius: 8px;
         background: root.on ? Look.on-accent : Look.quiet;
     }
-    TouchArea {
+    knob := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.toggled(); }
     }
@@ -148,6 +192,74 @@ export component Switch {
     }
 }
 
+// A box to tick, with its words beside it.
+export component Check {
+    in property <bool> on;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled;
+    height: 28px;
+    opacity: enabled ? 1 : 0.5;
+    accessible-role: checkbox;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-checkable: true;
+    accessible-checked: on;
+    accessible-action-default => { if (root.enabled) { root.toggled(); } }
+    forward-focus: keys;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 5px;
+                background: root.on ? Look.accent : touch.has-hover && root.enabled ? Look.raised-more : Look.raised;
+                border-width: keys.has-focus ? 2px : root.on ? 0px : 1px;
+                border-color: keys.has-focus ? Look.text : Look.raised-more;
+                animate background { duration: Motion.quick; }
+                Image {
+                    source: @image-url("icons/check.svg");
+                    width: root.on ? 16px : 0px;
+                    height: self.width;
+                    colorize: Look.on-accent;
+                    animate width { duration: Motion.usual; easing: ease-out-back; }
+                }
+            }
+        }
+        Words { text: root.text; vertical-alignment: center; }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        width: 0px;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.toggled();
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+// A game's own picture, or a plain one when it is not known.
+export component GameIcon {
+    in property <image> icon;
+    in property <length> size: 20px;
+    width: root.size;
+    height: root.size;
+    if root.icon.width > 0: Image { width: 100%; height: 100%; source: root.icon; image-rendering: smooth; }
+    if root.icon.width == 0: Image { width: 100%; height: 100%; source: @image-url("icons/pad.svg"); colorize: Look.quiet; }
+}
+
 // A box over everything else. Clicking outside closes it.
 export component Sheet {
     in property <string> title;
@@ -155,11 +267,17 @@ export component Sheet {
     callback closed;
     width: 100%;
     height: 100%;
+    // False when something in it takes the keys.
+    in property <bool> takes-keys: true;
+    property <float> in;
+    animate in { duration: Motion.usual; easing: ease-out-quart; }
+    init => { self.in = 1; }
     Rectangle {
         background: #000000B0;
+        opacity: root.in;
         TouchArea { clicked => { root.closed(); } }
         // A layout, since the height depends on how the texts break into lines.
-        VerticalLayout { alignment: center; HorizontalLayout { alignment: center; Rectangle {
+        VerticalLayout { y: (1 - root.in) * 34px; width: 100%; height: 100%; alignment: center; HorizontalLayout { alignment: center; Rectangle {
             width: min(root.box-width, root.width - 40px);
             background: Look.panel;
             border-radius: 10px;
@@ -175,7 +293,7 @@ export component Sheet {
         } } }
     }
     FocusScope {
-        init => { self.focus(); }
+        init => { if (root.takes-keys) { self.focus(); } }
         key-pressed(e) => {
             if (e.text == Key.Escape) { root.closed(); return accept; }
             reject
@@ -196,6 +314,7 @@ export component KeyCap inherits Rectangle {
 // One line of a menu.
 export component MenuItem {
     in property <image> icon;
+    in property <length> side: 20px;
     // One of the app's own icons, and not a picture with its own colours.
     in property <bool> flat;
     in property <string> text;
@@ -212,12 +331,13 @@ export component MenuItem {
     Rectangle {
         border-radius: 6px;
         background: touch.has-hover || keys.has-focus ? Look.raised : transparent;
+        animate background { duration: Motion.quick; }
     }
     HorizontalLayout {
         padding-left: 10px;
         padding-right: 12px;
         spacing: 10px;
-        if root.icon.width > 0: VerticalLayout { alignment: center; Image { width: 20px; height: 20px; source: root.icon; colorize: root.flat ? Look.text : transparent; } }
+        if root.icon.width > 0: VerticalLayout { alignment: center; Image { width: root.side; height: root.side; source: root.icon; colorize: root.flat ? Look.text : transparent; } }
         Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; font-weight: root.chosen ? 600 : 400; }
         if root.note != "": Words { text: root.note; color: Look.quiet; vertical-alignment: center; horizontal-stretch: 0; }
         VerticalLayout { alignment: center; Image { width: 18px; height: 18px; visible: root.chosen; source: @image-url("icons/check.svg"); colorize: Look.accent; } }
@@ -235,6 +355,11 @@ export component MenuItem {
 
 // What a menu lies on.
 export component MenuBack inherits Rectangle {
+    property <float> in;
+    animate in { duration: Motion.usual * 0.7; easing: ease-out-quart; }
+    init => { self.in = 1; }
+    y: (self.in - 1) * 12px;
+    opacity: self.in;
     border-radius: Look.corner;
     border-width: 1px;
     border-color: #3a3a44;
@@ -252,6 +377,7 @@ component WindowButton inherits Rectangle {
     accessible-label: label;
     accessible-action-default => { root.clicked(); }
     background: touch.has-hover ? (closes ? #C4372C : Look.raised) : transparent;
+    animate background { duration: Motion.quick; }
     Image { width: 11px; height: 11px; source: root.icon; colorize: Look.text; }
     touch := TouchArea { clicked => { root.clicked(); } }
 }

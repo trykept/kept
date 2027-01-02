@@ -172,18 +172,52 @@ impl Converter {
 
     /// `content` is the part of the texture that holds the picture.
     pub fn convert(&mut self, source: &ID3D11Texture2D, content: (u32, u32)) -> Result<ID3D11Texture2D> {
+        let from = RECT { left: 0, top: 0, right: content.0 as i32, bottom: content.1 as i32 };
+        let to = fit(content, self.size);
+        self.turn();
+        self.draw(source, from, to, None)
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// The middle of the picture, as much as fills the whole frame.
+    pub fn fill(&mut self, source: &ID3D11Texture2D, content: (u32, u32)) -> Result<ID3D11Texture2D> {
+        let whole = RECT { left: 0, top: 0, right: self.size.0 as i32, bottom: self.size.1 as i32 };
+        self.turn();
+        self.draw(source, fit(self.size, content), whole, None)
+    }
+
+    /// The whole picture over what the last call drew.
+    pub fn over(&mut self, source: &ID3D11Texture2D, content: (u32, u32)) -> Result<ID3D11Texture2D> {
+        let from = RECT { left: 0, top: 0, right: content.0 as i32, bottom: content.1 as i32 };
+        let to = fit(content, self.size);
+        self.draw(source, from, to, Some(to))
+    }
+
+    fn turn(&mut self) {
+        self.next = (self.next + 1) % self.outputs.len();
+    }
+
+    /// Nothing outside of `only` is touched.
+    fn draw(
+        &self,
+        source: &ID3D11Texture2D,
+        from: RECT,
+        to: RECT,
+        only: Option<RECT>,
+    ) -> Result<ID3D11Texture2D> {
         let desc = D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC {
             ViewDimension: D3D11_VPIV_DIMENSION_TEXTURE2D,
             ..Default::default()
         };
-        let n = self.next;
-        self.next = (n + 1) % self.outputs.len();
-        let (texture, view) = &self.outputs[n];
+        let (texture, view) = &self.outputs[self.next];
         unsafe {
             let mut input = None;
             self.device.CreateVideoProcessorInputView(source, &self.enumerator, &desc, Some(&mut input))?;
-            let from = RECT { left: 0, top: 0, right: content.0 as i32, bottom: content.1 as i32 };
-            let to = fit(content, self.size);
+            let limit = only.as_ref().map(std::ptr::from_ref);
+            self.context.VideoProcessorSetOutputTargetRect(&self.processor, only.is_some(), limit);
             self.context.VideoProcessorSetStreamSourceRect(&self.processor, 0, true, Some(&from));
             self.context.VideoProcessorSetStreamDestRect(&self.processor, 0, true, Some(&to));
             let mut stream = D3D11_VIDEO_PROCESSOR_STREAM {

@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "kept-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2381,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "kept-library"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kept-core",
  "kept-platform",
@@ -2394,7 +2394,7 @@ dependencies = [
 
 [[package]]
 name = "kept-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kept-core",
  "serde_json",
@@ -2407,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "kept-recorder"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kept-core",
  "kept-platform",
@@ -2421,7 +2421,7 @@ dependencies = [
 
 [[package]]
 name = "kept-setup"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "kept-core",
@@ -2437,7 +2437,7 @@ dependencies = [
 
 [[package]]
 name = "kept-voice"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "kept-core",
  "realfft",

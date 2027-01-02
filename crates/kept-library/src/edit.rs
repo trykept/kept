@@ -5,7 +5,7 @@ use crate::fit::{any, plan, Plan};
 use kept_core::buffer::{ClipData, TrackData};
 use kept_core::settings::{Quality, VideoSettings};
 use kept_core::*;
-use kept_platform::{encode_again, mix_again, new_aac_decoder, Again, PlatformError, MIX_BITRATE};
+use kept_platform::{encode_again, mix_again, new_aac_decoder, Again, PlatformError, Shape, MIX_BITRATE};
 use std::path::{Path, PathBuf};
 
 /// How often a copy is made again when it came out too large.
@@ -246,4 +246,48 @@ pub enum Smaller {
     /// It would not have been smaller, so the clip is as it was.
     NoGain,
     Stopped,
+}
+
+/// A phone's shape.
+const UPRIGHT: (u32, u32) = (1080, 1920);
+
+/// Writes an upright copy of a clip, for the places where people watch on a phone.
+pub fn upright(
+    path: &Path,
+    sounds: &[Sound],
+    part: Option<(Micros, Micros)>,
+    shape: Shape,
+    limit: u64,
+    to: &Path,
+    mut progress: impl FnMut(f32) -> bool,
+) -> Result<Fitted, PlatformError> {
+    let io = |e: std::io::Error| PlatformError::Os(e.to_string());
+    let clip = mp4::open_clip(path).map_err(io)?;
+    let f = clip.video_format.clone();
+    let (from, until) = match part {
+        Some((a, b)) => clip.clone().trim(a, b),
+        None => (0, clip.end - clip.start),
+    };
+    let length = (until - from).max(1);
+    // Good enough for any phone, and no more than fits.
+    let most = (limit as f64 * 8.0 * 0.9 / (length as f64 / 1e6)) as u64;
+    let rate = most.saturating_sub(192_000).min(16_000_000) as u32;
+    if rate < 1_500_000 {
+        return Ok(Fitted::TooLong);
+    }
+    let Some(mix) = remix_at(&clip, sounds, 192_000, |v| progress(v * 0.1))? else {
+        return Ok(Fitted::Stopped);
+    };
+    let s = VideoSettings { codec: VideoCodec::H264, fps: f.fps.min(60), ..Default::default() };
+    let how = Again {
+        rate: Some(rate),
+        part: Some((from, until)),
+        shape,
+        ..Again::new(s, (f.width, f.height), UPRIGHT)
+    };
+    let made = encode_again(path, &how, None, |t| progress(0.1 + 0.9 * t as f32 / length as f32))?;
+    let Some((format, video)) = made else { return Ok(Fitted::Stopped) };
+    let c = with_video(for_sharing(clip, mix, part), format, video);
+    mp4::save_clip(&c, to).map_err(io)?;
+    Ok(Fitted::Done(to.metadata().map_err(io)?.len()))
 }

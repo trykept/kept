@@ -106,7 +106,6 @@ export component SetupWindow inherits Window {
     in property <string> key: "F8";
     in property <string> key-problem;
     in property <string> folder;
-    in-out property <bool> start: true;
     in-out property <int> discord;
     in property <float> progress;
     in property <int> job;
@@ -360,11 +359,6 @@ export component SetupWindow inherits Window {
                         title: @tr("Clips folder");
                         text: root.folder;
                         Big { text: @tr("Change"); height: 40px; clicked => { root.pick-folder(); } }
-                    }
-                    Line {
-                        title: @tr("Start with Windows");
-                        text: @tr("Quietly, beside the clock");
-                        Switch { on: root.start; label: @tr("Start with Windows"); toggled => { root.start = !root.start; } }
                     }
                 }
 

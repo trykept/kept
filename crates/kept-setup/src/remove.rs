@@ -54,7 +54,7 @@ pub fn remove(
         for dir in [&paths.icons, &paths.changed] {
             let _ = std::fs::remove_dir_all(dir);
         }
-        files.extend([&paths.settings, &paths.library]);
+        files.extend([&paths.settings, &paths.library, &paths.links]);
     }
     for f in &files {
         let _ = std::fs::remove_file(f);

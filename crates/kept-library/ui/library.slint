@@ -1,14 +1,15 @@
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Look, Words, Button, KeyCap, MenuItem, MenuBack } from "parts.slint";
+import { Look, Words, Button, KeyCap, MenuItem, MenuBack, GameIcon, Motion, Sparkles } from "parts.slint";
 
 export struct Card {
     file: string,
     title: string,
+    // The title alone, which biggest first shows after the day.
+    name: string,
     length: string,
-    // Apps with their own sound.
-    apps: int,
-    // Shown instead of the apps when the biggest come first.
     size: string,
+    game: string,
+    icon: image,
     favorite: bool,
     // Why Kept saved it by itself.
     tag: string,
@@ -62,6 +63,9 @@ export global Library {
     callback copy(string);
     callback stop-copy();
     callback favorite(string);
+    // Kept at once, and shown everywhere when the writing is over.
+    callback rename(string, string);
+    callback renamed();
     callback open-folder();
 }
 
@@ -80,14 +84,15 @@ component RailItem {
         border-radius: Look.corner;
         border-width: keys.has-focus ? 2px : 0px;
         border-color: Look.text;
-        background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent;
+        background: !root.chosen && touch.has-hover ? #222228 : transparent;
+        animate background { duration: Motion.quick; }
     }
     VerticalLayout {
         alignment: center;
         spacing: 4px;
         HorizontalLayout {
             alignment: center;
-            Image { source: root.icon; width: 21px; height: 21px; colorize: root.chosen || touch.has-hover ? Look.text : Look.quiet; }
+            Image { source: root.icon; width: touch.pressed ? 17px : root.chosen || touch.has-hover ? 23px : 21px; height: 23px; image-fit: contain; animate width { duration: Motion.usual; easing: ease-out-back; } animate colorize { duration: Motion.quick; } colorize: root.chosen || touch.has-hover ? Look.text : Look.quiet; }
         }
         Words { text: root.text; font-size: 11px; horizontal-alignment: center; color: root.chosen || touch.has-hover ? Look.text : Look.quiet; }
     }
@@ -108,6 +113,17 @@ export component Rail inherits Rectangle {
     callback open-screenshots;
     width: 72px;
     background: Look.panel;
+    // Slides to the page that is open.
+    mark := Rectangle {
+        x: 6px;
+        y: root.settings ? root.height - 70px : Library.show == Show.favorites ? 72px : 10px;
+        width: 60px;
+        height: 56px;
+        border-radius: Look.corner;
+        background: Look.raised;
+        animate y { duration: Motion.slow; easing: cubic-bezier(0.3, 1.25, 0.5, 1); }
+        Rectangle { x: -6px; width: 3px; height: 24px; border-radius: 1.5px; background: Look.accent; }
+    }
     VerticalLayout {
         padding-left: 6px;
         padding-right: 6px;
@@ -137,6 +153,7 @@ component Filter {
     Rectangle {
         border-radius: 7px;
         background: touch.has-hover ? Look.raised : transparent;
+        animate background { duration: Motion.quick; }
         border-width: keys.has-focus ? 2px : 0px;
         border-color: Look.text;
     }
@@ -251,14 +268,17 @@ component Storage {
             Words { text: @tr("free"); color: Look.quiet; horizontal-stretch: 0; }
         }
         bar := Rectangle {
+            property <float> in;
+            animate in { duration: Motion.slow * 1.6; easing: ease-out-quart; }
+            init => { self.in = 1; }
             height: 6px;
             border-radius: 3px;
             background: #34343d;
             clip: true;
             property <length> kept: Library.used-part > 0 ? max(8px, self.width * Library.used-part) : 0px;
             property <length> other: min(self.width - self.kept - 2px, self.width * Library.other-part);
-            Rectangle { x: 0; width: bar.other; background: #66666f; }
-            Rectangle { x: bar.other + 2px; width: bar.kept; background: Look.accent; }
+            Rectangle { x: 0; width: bar.other * bar.in; background: #66666f; }
+            Rectangle { x: bar.other * bar.in + 2px; width: bar.kept * bar.in; background: Look.accent; }
         }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { panel.show(); } }
@@ -321,8 +341,9 @@ component Search inherits Rectangle {
     height: 36px;
     border-radius: Look.corner;
     background: Look.panel;
-    border-width: input.has-focus ? 2px : 0px;
-    border-color: Look.accent;
+    border-width: 2px;
+    border-color: input.has-focus ? Look.accent : Look.accent.with-alpha(0);
+    animate border-color { duration: Motion.usual; }
     TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
     Image { x: 12px; width: 17px; height: 17px; source: @image-url("icons/find.svg"); colorize: Look.quiet; }
     if input.text == "": Words { x: 38px; text: @tr("Search"); color: Look.quiet; vertical-alignment: center; }
@@ -349,14 +370,27 @@ component Search inherits Rectangle {
 component CardView inherits Rectangle {
     in property <Card> card;
     property <bool> busy: Library.copying == card.file;
+    property <bool> naming;
+    function named() { if (root.naming) { root.naming = false; Library.renamed(); } }
     // The same card can be given another clip, or lose its picture.
     property <string> missing: card.loaded ? "" : card.file;
-    init => { if (self.missing != "") { Library.wanted(self.missing); } }
     changed missing => { if (self.missing != "") { Library.wanted(self.missing); } }
+    // Rises into its place, and a little more under the mouse.
+    in property <int> turn;
+    property <float> in;
+    animate in { duration: Motion.slow; delay: Motion.turn(root.turn); easing: ease-out-quart; }
+    init => { self.in = 1; if (self.missing != "") { Library.wanted(self.missing); } }
+    property <bool> hover: touch.has-hover || star.has-hover;
+    property <float> lift: root.hover ? 1 : 0;
+    animate lift { duration: Motion.usual; easing: ease-out-quart; }
+    y: (1 - self.in) * 30px - self.lift * 4px;
+    opacity: self.in;
+    drop-shadow-color: #00000090;
     border-radius: Look.corner;
-    background: Look.card;
+    background: root.hover ? #222229 : Look.card;
+    animate background { duration: Motion.usual; }
     accessible-role: button;
-    accessible-label: card.title + ", " + card.length + (card.tag == "" ? "" : ", " + card.tag);
+    accessible-label: card.title + ", " + card.game + ", " + card.length + ", " + card.size + (card.tag == "" ? "" : ", " + card.tag);
     accessible-action-default => { Library.open(card.file); }
     picture := Rectangle {
         x: 0;
@@ -367,26 +401,48 @@ component CardView inherits Rectangle {
         border-top-right-radius: Look.corner;
         background: Look.lane;
         clip: true;
-        if root.card.loaded: Image { width: 100%; height: 100%; source: root.card.thumb; image-fit: cover; }
-        touch := TouchArea { mouse-cursor: pointer; clicked => { Library.open(root.card.file); } }
-        if root.card.length != "": Rectangle {
-            x: parent.width - self.width - 8px;
-            y: parent.height - self.height - 8px;
-            width: length-text.preferred-width + 12px;
-            height: 21px;
-            border-radius: 4px;
-            background: #000000C8;
-            length-text := Words { text: root.card.length; font-size: 13px; font-weight: 600; }
+        if root.card.loaded: Image {
+            property <float> in;
+            init => { self.in = 1; }
+            animate in { duration: Motion.usual; }
+            opacity: self.in;
+            width: parent.width * (1 + root.lift * 0.06);
+            height: parent.height * (1 + root.lift * 0.06);
+            source: root.card.thumb;
+            image-fit: cover;
         }
+        // A light that follows the mouse.
+        if touch.has-hover && !Motion.still: Rectangle {
+            x: touch.mouse-x - self.width / 2;
+            y: touch.mouse-y - self.height / 2;
+            width: 260px;
+            height: 260px;
+            background: @radial-gradient(circle, #ffffff38 0%, #ffffff00 50%);
+        }
+        play := Rectangle {
+            width: 30px + 18px * root.lift;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #000000B0;
+            opacity: root.lift;
+            Image { x: (parent.width - self.width) / 2; width: parent.width * 0.56; height: self.width; source: @image-url("icons/play.svg"); colorize: Look.text; }
+        }
+        touch := TouchArea { mouse-cursor: pointer; clicked => { Library.open(root.card.file); } }
         if root.card.tag != "": Rectangle {
             x: 8px;
             y: parent.height - self.height - 8px;
-            width: min(tag-text.preferred-width + 14px, parent.width - 90px);
+            width: min(tag-text.preferred-width + 14px, parent.width - 16px);
             height: 21px;
             border-radius: 4px;
             background: Look.accent;
             tag-text := Words { width: min(self.preferred-width, parent.width - 14px); text: root.card.tag; color: Look.on-accent; font-size: 13px; font-weight: 700; }
         }
+        property <bool> favorite: root.card.favorite;
+        property <bool> pop;
+        property <bool> burst;
+        changed favorite => { self.pop = true; self.burst = self.favorite; }
+        Timer { interval: 130ms; running: picture.pop; triggered => { picture.pop = false; } }
+        if picture.burst && root.card.favorite: Sparkles { x: 2px; y: 2px; width: 36px; height: 36px; }
         if touch.has-hover || star.has-hover || root.card.favorite: Rectangle {
             x: 8px;
             y: 8px;
@@ -395,8 +451,9 @@ component CardView inherits Rectangle {
             border-radius: 5px;
             background: #000000C8;
             Image {
-                width: 16px;
-                height: 16px;
+                width: picture.pop ? 23px : 16px;
+                height: self.width;
+                animate width { duration: Motion.usual; easing: ease-out-back; }
                 source: root.card.favorite ? @image-url("icons/star-on.svg") : @image-url("icons/star.svg");
                 colorize: root.card.favorite ? Look.star : Look.text;
             }
@@ -416,22 +473,62 @@ component CardView inherits Rectangle {
         }
     }
     HorizontalLayout {
-        y: picture.height;
-        height: 41px;
+        y: picture.height + 4px;
+        height: 34px;
+        padding-left: 13px;
+        padding-right: 5px;
+        spacing: 4px;
+        if !root.naming: title := Rectangle {
+            horizontal-stretch: 1;
+            Words { width: 100%; text: root.card.title; font-size: 15px; font-weight: 700; vertical-alignment: center; }
+            TouchArea { mouse-cursor: text; clicked => { root.naming = true; } }
+        }
+        if root.naming: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 5px;
+            border-width: 2px;
+            border-color: Look.accent;
+            background: Look.lane;
+            clip: true;
+            edit := TextInput {
+                property <string> before;
+                x: 7px;
+                width: parent.width - 14px;
+                vertical-alignment: center;
+                single-line: true;
+                color: Look.text;
+                font-size: 15px;
+                selection-background-color: Look.accent;
+                selection-foreground-color: Look.on-accent;
+                accessible-role: text-input;
+                accessible-label: @tr("Name");
+                init => { self.before = root.card.name; self.text = root.card.name; self.focus(); self.select-all(); }
+                // Kept at once, since scrolling can take the box away without a word.
+                edited => { Library.rename(root.card.file, self.text); }
+                accepted => { root.named(); }
+                changed has-focus => { if (!self.has-focus) { root.named(); } }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { Library.rename(root.card.file, self.before); root.named(); return accept; }
+                    reject
+                }
+            }
+        }
+        VerticalLayout { alignment: center; Button { width: 30px; height: 30px; plain: true; icon: @image-url("icons/pen.svg"); label: @tr("Change the name"); clicked => { if (root.naming) { root.named(); } else { root.naming = true; } } } }
+    }
+    HorizontalLayout {
+        y: picture.height + 38px;
+        height: 28px;
         padding-left: 13px;
         padding-right: 13px;
-        spacing: 10px;
-        Words { text: root.card.title; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
-        Words {
-            horizontal-stretch: 0;
-            vertical-alignment: center;
-            color: Look.quiet;
-            text: root.card.size != "" ? root.card.size : root.card.apps > 1 ? @tr("{} apps", root.card.apps) : root.card.apps == 1 ? @tr("Only the game") : "";
-        }
+        padding-bottom: 6px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; GameIcon { icon: root.card.icon; } }
+        Words { text: root.card.game; color: Look.quiet; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+        facts := Words { min-width: facts.preferred-width; horizontal-stretch: 0; vertical-alignment: center; font-size: 13px; font-weight: 600; text: (root.card.length == "" ? "" : root.card.length + "  ·  ") + root.card.size; }
     }
-    Rectangle { y: picture.height + 41px; height: 1px; background: #26262d; }
+    Rectangle { y: picture.height + 69px; height: 1px; background: #26262d; }
     HorizontalLayout {
-        y: picture.height + 42px;
+        y: picture.height + 70px;
         height: 44px;
         padding: 4px;
         spacing: 4px;
@@ -439,10 +536,11 @@ component CardView inherits Rectangle {
             horizontal-stretch: 1;
             border-radius: 6px;
             background: discord-touch.has-hover ? Look.raised : transparent;
+            animate background { duration: Motion.quick; }
             accessible-role: button;
             accessible-label: root.busy ? @tr("Cancel") : @tr("Copy for Discord");
             accessible-action-default => { if (root.busy) { Library.stop-copy(); } else { Library.copy(root.card.file); } }
-            if root.busy: Rectangle { x: 0; width: parent.width * clamp(Library.progress, 0.02, 1); border-radius: 6px; background: Look.accent.with-alpha(0.35); }
+            if root.busy: Rectangle { x: 0; animate width { duration: Motion.usual; } width: parent.width * clamp(Library.progress, 0.02, 1); border-radius: 6px; background: Look.accent.with-alpha(0.35); }
             HorizontalLayout {
                 padding-left: 9px;
                 padding-right: 6px;
@@ -462,8 +560,8 @@ component CardView inherits Rectangle {
         height: picture.height;
         border-top-left-radius: Look.corner;
         border-top-right-radius: Look.corner;
-        border-width: touch.has-hover || star.has-hover ? 2px : 0px;
-        border-color: Look.accent;
+        border-width: 2px;
+        border-color: Look.accent.with-alpha(root.lift);
     }
 }
 
@@ -474,7 +572,9 @@ component GroupView {
     // The part of the page that is on screen.
     in property <length> seen-from;
     in property <length> seen-to;
-    property <length> card-height: card-width * 9 / 16 + 86px;
+    // The page was just opened, so its cards come one after another.
+    in property <bool> fresh;
+    property <length> card-height: card-width * 9 / 16 + 114px;
     property <length> head: group.day == "" ? 4px : 38px;
     height: head + ceil(group.cards.length / columns) * (card-height + 16px) + 8px;
     if root.group.day != "": HorizontalLayout {
@@ -496,13 +596,24 @@ component GroupView {
         if root.y + self.y + self.height > root.seen-from && root.y + self.y < root.seen-to: CardView {
             width: 100%;
             height: 100%;
+            turn: root.fresh ? i + floor(root.y / 200px) : mod(i, root.columns);
             card: card;
         }
     }
 }
 
+// Floats while somebody looks at it.
+component Ghost {
+    in property <image> source;
+    width: 170px;
+    height: 195px;
+    Image { y: 10px + (Motion.awake && !Motion.still ? 8px * sin(mod(animation-tick(), 3.2s) / 3.2s * 360deg) : 0px); width: 170px; height: 175px; source: root.source; }
+}
+
 export component LibraryPage {
     property <bool> narrow: self.width < 1040px;
+    property <bool> fresh: true;
+    Timer { interval: 700ms; running: root.fresh; triggered => { root.fresh = false; } }
     VerticalLayout {
         // Outside the page's own size, which the things below look at.
         x: 0;
@@ -542,6 +653,7 @@ export component LibraryPage {
                     for g in Library.groups: GroupView {
                         group: g;
                         columns: page.columns;
+                        fresh: root.fresh;
                         card-width: (page.room - (page.columns - 1) * 16px) / page.columns;
                         seen-from: -page.content-y;
                         seen-to: -page.content-y + page.height;
@@ -551,7 +663,7 @@ export component LibraryPage {
             if Library.shown == 0: VerticalLayout {
                 alignment: center;
                 spacing: 8px;
-                HorizontalLayout { alignment: center; Image { source: Library.total == 0 ? @image-url("ghost/sleepy.svg") : @image-url("ghost/look.svg"); width: 170px; height: 175px; } }
+                HorizontalLayout { alignment: center; Ghost { source: Library.total == 0 ? @image-url("ghost/sleepy.svg") : @image-url("ghost/look.svg"); } }
                 Words {
                     horizontal-alignment: center;
                     font-size: 22px;

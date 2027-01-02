@@ -2,13 +2,15 @@
 
 use crate::app::{later, open, to_quality, with, App};
 use crate::*;
-use kept_core::settings::{CaptureMode, DiscordStatus, Hotkey, Quality, Settings, AUTO};
+use kept_core::advice::{clip_size, preset as preset_video, recommend};
+use kept_core::settings::{DiscordStatus, Hotkey, Quality, Settings, VideoSettings, AUTO, VOICE_APPS};
 use kept_core::texts::LANGUAGES;
 use kept_core::tr;
 use kept_library::{names, options};
+use kept_platform::apps::{installed_apps, InstalledApp};
 use kept_platform::shell::{self, Pick as Browse};
-use kept_platform::{keys, microphones, update};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use kept_platform::{icons, keys, microphones, update};
+use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use std::path::{Path, PathBuf};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -19,6 +21,25 @@ const DISCORD: [DiscordStatus; 3] = [DiscordStatus::Off, DiscordStatus::Playing,
 const HEIGHTS: [u32; 4] = [720, 1080, 1440, 2160];
 const RATES: [u32; 4] = [30, 60, 120, 144];
 const BITRATES: [u32; 6] = [10, 20, 30, 50, 80, 120];
+
+const QUALITIES: [Quality; 5] =
+    [Quality::Featherweight, Quality::SweetSpot, Quality::Showpiece, Quality::NoLimits, Quality::Custom];
+
+/// What suits this PC best.
+static ADVICE: std::sync::OnceLock<VideoSettings> = std::sync::OnceLock::new();
+
+/// Finds out what suits this PC, which takes a moment. `clips` is where they go.
+pub fn advise(clips: PathBuf) {
+    std::thread::spawn(move || {
+        let _ = ADVICE.set(recommend(&kept_platform::pc::look(&clips)).video);
+        crate::app::later(App::read_settings);
+    });
+}
+
+/// How many lines the ready-made qualities record here.
+fn usual_lines() -> u32 {
+    ADVICE.get().map_or(1080, |a| a.height)
+}
 
 fn list<T: Clone + 'static>(all: impl IntoIterator<Item = T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(all.into_iter().collect::<Vec<_>>()))
@@ -78,9 +99,24 @@ fn add(all: &mut Vec<String>, new: String) {
     }
 }
 
-fn remove(all: &mut Vec<String>, at: i32) {
-    if (at as usize) < all.len() {
-        all.remove(at as usize);
+fn app_list(s: &mut Settings, what: AppsFor) -> &mut Vec<String> {
+    match what {
+        AppsFor::Voice => &mut s.audio.voice_apps,
+        AppsFor::Never => &mut s.audio.never_record,
+        AppsFor::Game => &mut s.extra_games,
+    }
+}
+
+/// The programs that make an app's sound, when it is not only its own. Steam's calls come from a helper.
+fn with_helpers(program: &str) -> Vec<String> {
+    let helper = (program == "steam").then(|| "steamwebhelper".to_string());
+    [program.to_string()].into_iter().chain(helper).collect()
+}
+
+fn add_app(s: &mut Settings, what: AppsFor, program: &str) {
+    match what {
+        AppsFor::Game => add(&mut s.extra_games, format!("{program}.exe")),
+        _ => with_helpers(program).into_iter().for_each(|p| add(app_list(s, what), p)),
     }
 }
 
@@ -199,30 +235,19 @@ pub fn connect(window: &Main) {
         })
     });
     c.on_set_after(|n| change(|s| s.after_hotkey_seconds = picked(&AFTER, s.after_hotkey_seconds, n)));
-    c.on_set_record(|on| {
-        change(|s| s.mode = if on { CaptureMode::Manual } else { CaptureMode::Off });
-    });
     c.on_set_desktop(|on| change(|s| s.record_desktop = on));
-    c.on_add_game(|| {
-        ask(Browse::Program, |a, p| {
-            a.change_settings(|s| add(&mut s.extra_games, p.to_string_lossy().into_owned()))
-        })
-    });
-    c.on_remove_game(|n| change(|s| remove(&mut s.extra_games, n)));
-    c.on_set_preset(|p| change(|s| s.video.quality = to_quality(p)));
-    c.on_set_height(|n| change(|s| s.video.height = picked(&HEIGHTS, s.video.height, n)));
-    c.on_set_fps(|n| change(|s| s.video.fps = picked(&RATES, s.video.fps, n)));
-    c.on_set_bitrate(|n| {
-        change(|s| {
-            // The first place means the four choices decide.
-            if n == 0 {
-                s.video.quality = Quality::SweetSpot;
-            } else {
-                s.video.bitrate_mbps = picked(&BITRATES, s.video.bitrate_mbps, n - 1);
-                s.video.quality = Quality::Custom;
+    c.on_set_preset(|p| {
+        change(|s| match to_quality(p) {
+            Quality::Custom => s.video.quality = Quality::Custom,
+            q => {
+                s.video =
+                    VideoSettings { bitrate_mbps: s.video.bitrate_mbps, ..preset_video(q, usual_lines()) }
             }
         })
     });
+    c.on_set_height(|n| change(|s| s.video.height = picked(&HEIGHTS, s.video.height, n)));
+    c.on_set_fps(|n| change(|s| s.video.fps = picked(&RATES, s.video.fps, n)));
+    c.on_set_bitrate(|n| change(|s| s.video.bitrate_mbps = picked(&BITRATES, s.video.bitrate_mbps, n)));
     c.on_set_microphone_on(|on| change(|s| s.audio.record_microphone = on));
     c.on_set_microphone(|n| {
         change(|s| {
@@ -232,14 +257,29 @@ pub fn connect(window: &Main) {
     });
     c.on_set_mono(|on| change(|s| s.audio.mic_mono = on));
     c.on_set_isolate_voice(|on| change(|s| s.audio.isolate_voice = on));
-    c.on_add_voice(|| {
-        ask(Browse::Program, |a, p| a.change_settings(|s| add(&mut s.audio.voice_apps, stem(&p))))
+    c.on_fits(|name, text| {
+        let plain = |t: &str| t.to_lowercase().split_whitespace().collect::<String>();
+        plain(&name).contains(&plain(&text))
     });
-    c.on_remove_voice(|n| change(|s| remove(&mut s.audio.voice_apps, n)));
-    c.on_add_never(|| {
-        ask(Browse::Program, |a, p| a.change_settings(|s| add(&mut s.audio.never_record, stem(&p))))
+    c.on_choose_app(|what| with(|a| a.choose_app(what)));
+    c.on_find_app(|text| with(|a| a.find_app(&text)));
+    c.on_add_app(|what, program| change(|s| add_app(s, what, &program)));
+    c.on_remove_app(|what, program| {
+        change(|s| {
+            for p in with_helpers(&program) {
+                app_list(s, what).retain(|a| stem(Path::new(a)) != p);
+            }
+        })
     });
-    c.on_remove_never(|n| change(|s| remove(&mut s.audio.never_record, n)));
+    c.on_browse_app(|what| {
+        ask(Browse::Program, move |a, p| {
+            a.change_settings(|s| match what {
+                // The whole path, since a game's program can have a very common name.
+                AppsFor::Game => add(&mut s.extra_games, p.to_string_lossy().into_owned()),
+                _ => add_app(s, what, &stem(&p)),
+            })
+        })
+    });
     c.on_set_auto_rocket(|on| {
         with(|a| {
             let _ = std::fs::remove_file(&a.paths.question);
@@ -378,6 +418,62 @@ impl App {
         was
     }
 
+    fn app_row(&mut self, app: &InstalledApp) -> AppRow {
+        let kept = self.app_icons.entry(app.program.clone()).or_insert_with(|| {
+            let Some(pixels) = &app.icon else { return Image::default() };
+            Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                pixels,
+                icons::SIZE,
+                icons::SIZE,
+            ))
+        });
+        AppRow { name: app.name.as_str().into(), icon: kept.clone(), program: app.program.as_str().into() }
+    }
+
+    /// The apps of a list as they are shown. Those that Kept put there and are not on this PC
+    /// are left out.
+    fn app_rows(&mut self, programs: &[String]) -> Vec<AppRow> {
+        let mut rows: Vec<AppRow> = vec![];
+        for p in programs {
+            let program = stem(Path::new(p));
+            // A helper is shown as its app.
+            let app = if program == "steamwebhelper" { "steam" } else { &program };
+            let found = self.apps.iter().flatten().find(|a| a.program == app).cloned();
+            let row = match found {
+                Some(a) => self.app_row(&a),
+                None if VOICE_APPS.contains(&&program[..]) => continue,
+                None => {
+                    let name = Path::new(p).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                    let icon = self.icon(Some(&format!("{program}.exe")), "");
+                    AppRow { name: name.into(), icon, program: program.into() }
+                }
+            };
+            if !rows.iter().any(|r| r.program == row.program) {
+                rows.push(row);
+            }
+        }
+        rows
+    }
+
+    fn choose_app(&mut self, what: AppsFor) {
+        self.ui(|w| w.global::<Config>().set_choosing(what));
+        self.find_app("");
+        self.ui(|w| w.set_box(Ask::App));
+    }
+
+    fn find_app(&mut self, text: &str) {
+        let text = text.trim().to_lowercase();
+        let all = self.apps.clone().unwrap_or_default();
+        let fit = |a: &&InstalledApp| a.name.to_lowercase().contains(&text) || a.program.contains(&text);
+        let rows: Vec<AppRow> = all.iter().filter(fit).map(|a| self.app_row(a)).collect();
+        let finding = self.finding;
+        self.ui(|w| {
+            let c = w.global::<Config>();
+            c.set_found(list(rows));
+            c.set_finding(finding);
+        });
+    }
+
     pub fn show_settings(&mut self, s: &Settings) {
         self.hotkeys = s.hotkeys.iter().map(|h| h.keys.clone()).collect();
         self.hotkeys.extend([s.keys.long.clone(), s.keys.desktop.clone(), s.keys.screenshot.clone()]);
@@ -392,12 +488,15 @@ impl App {
         }
         games.sort_by_key(|g| g.to_lowercase());
         games.dedup();
-        let games = games.into_iter().map(|name| {
+        let pictures: Vec<Image> =
+            games.iter().map(|g| if shown { self.game_icon(g) } else { Image::default() }).collect();
+        let games = games.into_iter().zip(pictures).map(|(name, icon)| {
             let g = s.games.get(&name.to_lowercase());
             GameRow {
                 on: g.is_none_or(|g| g.enabled != Some(false)),
                 length: pick(&LENGTHS, g.and_then(|g| g.seconds).unwrap_or(usual), options::seconds),
                 name: name.into(),
+                icon,
             }
         });
         let hotkeys = s.hotkeys.iter().map(|h| Key {
@@ -406,16 +505,30 @@ impl App {
         });
         let none = || tr!("No");
         let after = |v| if v == 0 { none() } else { options::seconds(v) };
-        let custom = s.video.quality == Quality::Custom;
-        let (rates, at) = options::with_present(&BITRATES, s.video.bitrate_mbps);
-        let mut bitrates = vec![SharedString::from(none())];
-        bitrates.extend(rates.iter().map(|v| SharedString::from(format!("{v} Mbps"))));
         let space: u64 = self.clips.iter().map(|c| c.size).sum();
-        let program = |p: &String| {
-            let path = Path::new(p);
-            path.file_name().map_or(p.clone(), |f| f.to_string_lossy().into_owned())
+        let (voice, never, extra) = if shown {
+            if self.apps.is_none() {
+                self.apps = Some(vec![]);
+                std::thread::spawn(|| {
+                    let all = installed_apps();
+                    later(|a| {
+                        a.apps = Some(all);
+                        a.finding = false;
+                        a.read_settings();
+                        a.find_app("");
+                    })
+                });
+            }
+            (
+                self.app_rows(&s.audio.voice_apps),
+                self.app_rows(&s.audio.never_record),
+                self.app_rows(&s.extra_games),
+            )
+        } else {
+            Default::default()
         };
-        let extra: Vec<String> = s.extra_games.iter().map(program).collect();
+        let rocket =
+            if shown { self.icon(Some("RocketLeague.exe"), "Rocket League") } else { Image::default() };
         self.ui(|w| {
             let c = w.global::<Config>();
             // Asking Windows for microphones takes a moment, so only when they are seen.
@@ -433,19 +546,38 @@ impl App {
             top.set_screenshot_key(crate::app::keys(screenshot));
             c.set_hotkeys(list(hotkeys));
             c.set_after(pick(&AFTER, s.after_hotkey_seconds, after));
-            c.set_record(s.mode != CaptureMode::Off);
             c.set_desktop(s.record_desktop);
-            c.set_extra_games(texts(&extra));
+            c.set_extra_games(list(extra));
             c.set_preset(preset(s.video.quality));
+            c.set_recommended(ADVICE.get().map_or(Preset::SweetSpot, |a| preset(a.quality)));
             c.set_height(pick(&HEIGHTS, s.video.height, |v| format!("{v}p")));
             c.set_fps(pick(&RATES, s.video.fps, |v| v.to_string()));
-            c.set_bitrate(Pick { labels: list(bitrates), index: if custom { at as i32 + 1 } else { 0 } });
+            c.set_bitrate(pick(&BITRATES, s.video.bitrate_mbps, |v| format!("{v} Mbps")));
+            if shown {
+                c.set_qualities(list(QUALITIES.map(|q| {
+                    // The one in use as it is, even if its file was changed by hand.
+                    let v = if q == s.video.quality || q == Quality::Custom {
+                        VideoSettings { quality: q, ..s.video.clone() }
+                    } else {
+                        preset_video(q, usual_lines())
+                    };
+                    let (mb, mbps) = clip_size(&v);
+                    QualityRow {
+                        preset: preset(q),
+                        lines: v.height as i32,
+                        fps: v.fps as i32,
+                        mb: mb as i32,
+                        mbps: mbps as i32,
+                    }
+                })));
+            }
             c.set_microphone_on(s.audio.record_microphone);
             c.set_mono(s.audio.mic_mono);
             c.set_isolate_voice(s.audio.isolate_voice);
-            c.set_voice_apps(texts(&s.audio.voice_apps));
-            c.set_never_record(texts(&s.audio.never_record));
+            c.set_voice_apps(list(voice));
+            c.set_never_record(list(never));
             let r = &s.plays.rocket_league;
+            c.set_rocket_icon(rocket);
             c.set_auto_rocket(r.on);
             c.set_auto_goals(r.goals);
             c.set_auto_assists(r.assists);

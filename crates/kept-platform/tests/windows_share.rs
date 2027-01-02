@@ -70,10 +70,10 @@ fn icons_are_kept_for_later() {
     let d = tempfile::tempdir().unwrap();
     let windows = std::env::var("SystemRoot").unwrap();
     let all = (icons::SIZE * icons::SIZE * 4) as usize;
-    assert!(icons::find(d.path(), "no such app.exe").is_none());
+    assert!(icons::find(d.path(), "no such app.exe", &[], "").is_none());
     assert_eq!(icons::keep(d.path(), format!("{windows}/regedit.exe").as_ref()).unwrap().len(), all);
-    assert_eq!(icons::find(d.path(), "RegEdit.exe").unwrap().len(), all);
+    assert_eq!(icons::find(d.path(), "RegEdit.exe", &[], "").unwrap().len(), all);
     // This one runs on every PC.
-    assert_eq!(icons::find(d.path(), "explorer.exe").unwrap().len(), all);
-    assert!(icons::find(d.path(), "../icons/regedit.exe").is_none());
+    assert_eq!(icons::find(d.path(), "explorer.exe", &[], "").unwrap().len(), all);
+    assert!(icons::find(d.path(), "../icons/regedit.exe", &[], "").is_none());
 }

@@ -1,9 +1,8 @@
 //! The tray program: watches for games, records them, and saves clips when asked.
 
-use crate::decide::{recovery_message, should_switch, should_use_window, Running, Shown};
+use crate::decide::{recovery_message, should_switch, should_use_window, NotAGame, Running, Shown};
 use crate::feed::Feed;
 use crate::hotkeys::Hotkeys;
-use crate::libraries;
 use crate::overlay::{Message, Overlay};
 use crate::session::{Backends, NewCleaner, SaveRequest, SaveResult, Session, SessionStatus};
 use crate::tray::{Choice, Menu, Sound, Tray};
@@ -22,6 +21,7 @@ use kept_platform::discord::Discord;
 use kept_platform::paths::Paths;
 use kept_platform::*;
 use kept_voice::{Cleaner, Model};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -91,7 +91,8 @@ pub struct App {
     settings_time: Option<SystemTime>,
     hotkeys: Option<Hotkeys>,
     libraries: Vec<PathBuf>,
-    windows_games: Vec<String>,
+    /// What games are called, by the names of their folders.
+    real_names: HashMap<String, String>,
     active: Option<Active>,
     /// The last recording, whose footage can be saved for a while after it ended.
     recent: Option<Active>,
@@ -110,8 +111,7 @@ pub struct App {
     saving: Vec<Waiting>,
     /// Clips that nobody asked for, so nobody waits for them.
     keeping: Vec<Waiting>,
-    /// A program that is not a game, so it need not be checked again.
-    not_a_game: u32,
+    not_a_game: NotAGame,
     failed: Option<(Option<u32>, Instant)>,
     discord: Discord,
     /// What the user does in Kept's window, and when it was told.
@@ -202,7 +202,7 @@ impl App {
             settings_time: None,
             hotkeys: None,
             libraries: vec![],
-            windows_games: vec![],
+            real_names: HashMap::new(),
             active: None,
             recent: None,
             desktop: None,
@@ -213,7 +213,7 @@ impl App {
             stopping: vec![],
             saving: vec![],
             keeping: vec![],
-            not_a_game: 0,
+            not_a_game: NotAGame::default(),
             failed: None,
             discord: Discord::default(),
             doing: None,
@@ -324,7 +324,13 @@ impl App {
                         }
                         Some(Choice::OpenSettings) => shell::open(&self.paths.settings),
                         Some(Choice::StartWithWindows) => self.toggle_start(),
-                        Some(Choice::Quit) => break,
+                        Some(Choice::Quit) => {
+                            // The window would only start this again.
+                            if let Ok(p) = std::env::current_exe() {
+                                shell::close_windows(&p.with_file_name("kept-library.exe"), "Window Class");
+                            }
+                            break;
+                        }
                         None => {}
                     }
                 }
@@ -451,8 +457,7 @@ impl App {
         texts::choose(shell::language(&self.settings.language));
         self.prepare_rocket_league(switched);
         self.libraries = libraries::find();
-        self.windows_games = libraries::windows_games();
-        self.not_a_game = 0;
+        self.not_a_game = NotAGame::default();
         self.failed = None;
         // The old keys must be free before the new ones are registered.
         self.hotkeys = None;
@@ -620,21 +625,37 @@ impl App {
         }
     }
 
+    /// Folders often have a shorter name than the game. Asked once for each game.
+    fn named(&mut self, game: GameId, exe: &Path) -> GameId {
+        let real = self.real_names.entry(game.name.clone()).or_insert_with_key(|known_as| {
+            let all = libraries::installed();
+            let real = libraries::real_name(&all, known_as);
+            // Nothing but the program's own name is known of this one.
+            let plain = exe.file_stem().is_some_and(|s| s.eq_ignore_ascii_case(known_as));
+            let real = real.or_else(|| libraries::name_at(&all, exe).filter(|_| plain));
+            real.unwrap_or_else(|| known_as.clone())
+        });
+        GameId { id: real.to_lowercase(), name: real.clone() }
+    }
+
     fn game_in_front(&mut self) -> Option<(u32, u64, GameId)> {
         let (window, mut pid) = (unsafe { GetForegroundWindow() }, 0);
         unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
         if pid != self.other.0 {
             self.other = (0, 0);
         }
-        if pid == 0 || pid == self.not_a_game {
+        let now = Instant::now();
+        if pid == 0 || !self.not_a_game.ask(pid, now) {
             return None;
         }
         let game = process_path(pid).and_then(|p| {
-            identify_game(&p, &self.libraries, &self.settings.extra_games)
-                .or_else(|| recognize_game(&p, &self.windows_games, &libraries::beside(&p)))
+            let found = identify_game(&p, &self.libraries, &self.settings.extra_games).or_else(|| {
+                recognize_game(&p, &libraries::windows_games(), &libraries::beside(&p), is_exclusive())
+            });
+            found.map(|g| self.named(g, &p))
         });
         if game.is_none() {
-            self.not_a_game = pid;
+            self.not_a_game.set(pid, now);
         }
         Some((pid, window.0 as u64, game?))
     }

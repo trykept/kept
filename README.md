@@ -20,6 +20,8 @@ It is free and open source, and made to use as little of your PC as possible. It
 - A separate track for each app with sound, up to 16, plus the microphone.
 - **Voice isolation.** Keyboard, fans and other noise are taken out of your microphone just after a clip is saved. It all happens on your PC. Someone else talking near you is still heard.
 - **Copy for Discord.** One click makes a copy that always fits the free 20 MB limit, ready to paste or drag into a chat. If a clip is too long for that, Kept says so.
+- **Upright for TikTok.** Cropped to fill a phone, or whole with a blurred background.
+- **A link for a clip.** With Catbox, Litterbox, e-z.host, nest.rip, or any place that has a file for ShareX. Nothing is uploaded until you press the button.
 - A library by day and game, which shows how much space your clips use and how much is left.
 - Trimming, a volume for each app, saving a part as a new clip, and pictures from any moment.
 - Favorites, names and search.
@@ -31,7 +33,7 @@ It is free and open source, and made to use as little of your PC as possible. It
 
 ## Not yet
 
-- Automatic clips, sharing to TikTok or the web, and cloud storage.
+- Automatic clips of funny and epic moments, and cloud storage.
 
 | Pick a quality by name | Change every key |
 |---|---|

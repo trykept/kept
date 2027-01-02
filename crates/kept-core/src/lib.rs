@@ -5,6 +5,7 @@ pub mod belongings;
 pub mod buffer;
 pub mod games;
 pub mod highlights;
+pub mod links;
 pub mod mixer;
 pub mod mp4;
 pub mod naming;

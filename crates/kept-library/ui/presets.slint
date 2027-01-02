@@ -1,25 +1,46 @@
-import { Look, Words } from "parts.slint";
+import { Look, Words, Motion } from "parts.slint";
 
 export enum Preset { featherweight, sweet-spot, showpiece, no-limits, custom }
 
 export component PresetCard {
     in property <Preset> preset;
     in property <bool> chosen;
+    in property <bool> recommended: root.preset == Preset.sweet-spot;
+    // In MB, for 30 seconds.
+    in property <int> size: Presets.size(root.preset);
+    // The size of the picture and the like.
+    in property <string> details;
     callback clicked;
-    height: 78px;
+    height: root.details == "" ? 78px : 100px;
     accessible-role: button;
-    accessible-label: name.text + ". " + about.text + ". " + size.text;
+    accessible-label: name.text + ". " + about.text + ". " + (root.recommended ? @tr("Recommended") + ". " : "") + (root.details == "" ? "" : root.details + ". ") + megabytes.text;
     accessible-checkable: true;
     accessible-checked: chosen;
     accessible-action-default => { root.clicked(); }
     Rectangle {
         border-radius: 8px;
         background: touch.has-hover ? Look.raised-more : Look.raised;
-        border-width: root.chosen ? 2px : 0px;
-        border-color: Look.accent;
+        border-width: 2px;
+        border-color: root.chosen ? Look.accent : Look.accent.with-alpha(0);
+        animate background, border-color { duration: Motion.usual; }
+    }
+    // A wave of light when it is chosen.
+    Rectangle {
+        border-radius: 8px;
+        clip: true;
+        Rectangle {
+            property <float> way: root.chosen ? 1 : 0;
+            animate way { duration: root.chosen ? Motion.slow * 1.4 : 0ms; easing: ease-out-quart; }
+            x: -self.width + (root.width + self.width) * self.way;
+            width: 240px;
+            height: 100%;
+            background: @linear-gradient(90deg, transparent, Look.accent.with-alpha(0.35), transparent);
+        }
     }
     VerticalLayout {
-        padding-left: 16px;
+        property <length> nudge: touch.has-hover ? 5px : 0px;
+        animate nudge { duration: Motion.usual; easing: ease-out-quart; }
+        padding-left: 16px + self.nudge;
         padding-right: 16px;
         alignment: center;
         spacing: 3px;
@@ -31,7 +52,7 @@ export component PresetCard {
                 font-weight: 700;
                 vertical-alignment: center;
             }
-            if root.preset == Preset.sweet-spot: VerticalLayout {
+            if root.recommended: VerticalLayout {
                 alignment: center;
                 Rectangle {
                     height: 20px;
@@ -45,9 +66,10 @@ export component PresetCard {
                 }
             }
             Rectangle { horizontal-stretch: 1; }
-            size := Words { text: @tr("about {} MB for 30 s", Presets.size(root.preset)); color: Look.quiet; font-size: 12px; vertical-alignment: center; }
+            megabytes := Words { text: @tr("about {} MB for 30 s", root.size); color: Look.quiet; font-size: 12px; vertical-alignment: center; }
         }
         about := Words { text: Presets.about(root.preset); color: Look.quiet; font-size: 13px; }
+        if root.details != "": Words { text: root.details; font-size: 13px; font-weight: 600; }
     }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
@@ -57,7 +79,7 @@ export global Presets {
         p == Preset.featherweight ? @tr("Featherweight") : p == Preset.sweet-spot ? @tr("Sweet Spot") : p == Preset.showpiece ? @tr("Showpiece") : p == Preset.no-limits ? @tr("No Limits") : @tr("Custom")
     }
     public pure function about(p: Preset) -> string {
-        p == Preset.featherweight ? @tr("The smallest files that still look good") : p == Preset.sweet-spot ? @tr("Great quality in small files") : p == Preset.showpiece ? @tr("Even sharper, in medium files") : @tr("The best quality, whatever the size")
+        p == Preset.featherweight ? @tr("The smallest files that still look good") : p == Preset.sweet-spot ? @tr("Great quality in small files") : p == Preset.showpiece ? @tr("Even sharper, in medium files") : p == Preset.custom ? @tr("You choose the size, the speed and the bitrate") : @tr("The best quality, whatever the size")
     }
     // Measured with a 1080p game at 60 pictures a second.
     public pure function size(p: Preset) -> int {

@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/kept-core", "crates/kept-platform", "crates/kept-recorder", "crates/kept-library", "crates/kept-voice", "crates/kept-setup"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
 

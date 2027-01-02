@@ -74,10 +74,33 @@ pub fn recommend(pc: &Pc) -> Advice {
     } else {
         (Quality::SweetSpot, Reason::Usual)
     };
+    Advice { video: preset(quality, usual_height(pc)), reason }
+}
+
+/// How many lines the ready-made qualities record on this PC.
+pub fn usual_height(pc: &Pc) -> u32 {
     // More lines than the screen has would only make the file larger.
     let low = pc.small() || (1..1080).contains(&pc.screen_height);
-    let height = if low { 720 } else { 1080 };
-    Advice { video: VideoSettings { quality, height, ..Default::default() }, reason }
+    if low {
+        720
+    } else {
+        1080
+    }
+}
+
+/// A ready-made quality. Only a custom one has another size or speed.
+pub fn preset(quality: Quality, height: u32) -> VideoSettings {
+    VideoSettings { quality, height, ..Default::default() }
+}
+
+/// About how large a clip of 30 seconds is, in MB, and how many Mbps that is.
+pub fn clip_size(v: &VideoSettings) -> (u64, u64) {
+    if v.quality == Quality::Custom {
+        let rate = u64::from(v.bitrate_mbps);
+        return ((rate * 30).div_ceil(8), rate);
+    }
+    let size = clip_megabytes(v.quality, v.height);
+    (size, (size * 8 + 15) / 30)
 }
 
 /// About how large a clip of 30 seconds is, in MB. Measured at 1080p and 60 pictures a second.
@@ -107,6 +130,29 @@ pub fn isolate_voice(speed: Option<f64>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_what_each_quality_records() {
+        let sizes = |h| {
+            [Quality::Featherweight, Quality::SweetSpot, Quality::Showpiece, Quality::NoLimits]
+                .map(|q| clip_size(&preset(q, h)))
+        };
+        assert_eq!(sizes(1080), [(20, 5), (30, 8), (40, 11), (55, 15)]);
+        assert_eq!(sizes(720)[1], (16, 4));
+        let own = VideoSettings {
+            quality: Quality::Custom,
+            height: 1440,
+            fps: 120,
+            bitrate_mbps: 50,
+            ..Default::default()
+        };
+        assert_eq!(clip_size(&own), (188, 50));
+        // Leaving a custom quality leaves its size and speed too.
+        assert_eq!(
+            (preset(Quality::Showpiece, 1080).height, preset(Quality::Showpiece, 1080).fps),
+            (1080, 60)
+        );
+    }
 
     fn pc(threads: u32, memory: u64, chip: u64, free: u64) -> Pc {
         let chips = vec![Chip { name: "chip".into(), memory: chip * GB, encodes: true }];

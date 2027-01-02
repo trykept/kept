@@ -16,6 +16,10 @@ use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
 const FIRST_VIDEO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
 const PICTURES: usize = 8;
+/// Sizes that a picture goes through to become a blur, all as upright as a phone. None is a whole
+/// number of times another, so no step leaves the squares of the one before.
+const BLUR: [(u32, u32); 9] =
+    [(270, 480), (90, 160), (36, 64), (50, 90), (38, 68), (56, 100), (84, 150), (130, 232), (270, 480)];
 
 /// How to make the new video.
 #[derive(Debug, Clone)]
@@ -29,11 +33,24 @@ pub struct Again {
     pub rate: Option<u32>,
     /// Counted from the start of the file. The new video starts at zero.
     pub part: Option<(Micros, Micros)>,
+    pub shape: Shape,
+}
+
+/// What to do with a picture of another shape.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Shape {
+    /// All of it, with black around it.
+    #[default]
+    Plain,
+    /// All of it, over the same picture, big and blurred.
+    Whole,
+    /// The middle, which fills the frame.
+    Fill,
 }
 
 impl Again {
     pub fn new(settings: VideoSettings, source: (u32, u32), size: (u32, u32)) -> Self {
-        Self { settings, source, size, rate: None, part: None }
+        Self { settings, source, size, rate: None, part: None, shape: Shape::Plain }
     }
 }
 
@@ -104,6 +121,16 @@ fn run(
         let c = Converter::new(device, context, how.size, how.settings.fps)?;
         c.takes_video();
         smaller = Some(c);
+    }
+    // A picture this small is a blur once it is big again.
+    // It grows a little at a time, since a big step would show its squares.
+    let mut blur = vec![];
+    if how.shape == Shape::Whole {
+        for size in BLUR {
+            let c = Converter::new(device, context, size, how.settings.fps)?;
+            c.takes_video();
+            blur.push(c);
+        }
     }
     let (from, to) = how.part.unwrap_or((0, i64::MAX));
     if from > 0 {
@@ -188,7 +215,22 @@ fn run(
         }
         let key = pts - last_key >= crate::KEYFRAME_INTERVAL;
         match &mut smaller {
-            Some(c) => encoder.send(&c.convert(picture, size)?, pts, key)?,
+            Some(c) => {
+                let made = match how.shape {
+                    Shape::Whole => {
+                        let (mut from, mut of) = (picture.clone(), size);
+                        for b in &mut blur {
+                            from = b.fill(&from, of)?;
+                            of = b.size();
+                        }
+                        c.fill(&from, of)?;
+                        c.over(picture, size)?
+                    }
+                    Shape::Fill => c.fill(picture, size)?,
+                    Shape::Plain => c.convert(picture, size)?,
+                };
+                encoder.send(&made, pts, key)?
+            }
             None => encoder.send(picture, pts, key)?,
         }
         if key {

@@ -1,5 +1,6 @@
 //! Keeps small copies of apps' icons.
 
+use super::libraries::{self, Installed};
 use super::processes::{process_path, Processes};
 use super::shell::icon;
 use std::path::{Path, PathBuf};
@@ -25,15 +26,18 @@ pub fn keep(dir: &Path, program: &Path) -> Option<Vec<u8>> {
 
 /// The icon of a program such as "game.exe": red, green, blue and how solid, for each pixel.
 /// One that was never kept is taken from the program if it runs now.
-pub fn find(dir: &Path, program: &str) -> Option<Vec<u8>> {
+pub fn find(dir: &Path, program: &str, installed: &[Installed], game: &str) -> Option<Vec<u8>> {
     // The name comes from a file that anyone may have made.
     if program.contains(['/', '\\', ':']) {
         return None;
     }
     let kept = std::fs::read(place(dir, program)).ok().filter(|p| p.len() == (SIZE * SIZE * 4) as usize);
+    // A game that was closed since is looked for where it is installed.
+    let closed = || keep(dir, &libraries::program(installed, program, game)?);
     kept.or_else(|| {
         let stem = Path::new(program).file_stem()?.to_str()?.to_lowercase();
         let pid = Processes::now().find(&stem)?;
         keep(dir, &process_path(pid)?)
     })
+    .or_else(closed)
 }

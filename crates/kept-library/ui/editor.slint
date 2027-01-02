@@ -1,5 +1,5 @@
-import { LineEdit, ScrollView } from "std-widgets.slint";
-import { Look, Words, Button, MenuItem, MenuBack, Grip, WindowButtons } from "parts.slint";
+import { LineEdit, ScrollView, ComboBox } from "std-widgets.slint";
+import { Look, Words, Button, MenuItem, MenuBack, Grip, WindowButtons, Motion, Check, Sparkles } from "parts.slint";
 
 export enum Source { app, game, voice, microphone, others, system }
 
@@ -19,7 +19,10 @@ export struct Choice { kind: ChoiceKind, name: string, chosen: bool }
 
 export enum Work { none, saving, exporting, shrinking, cutting }
 
-export enum Place { discord, file }
+export enum Place { discord, tiktok, link, file }
+
+// What happens to a clip that gets a link.
+export enum LinkStep { none, preparing, sending, done, failed }
 
 // The copy for Discord.
 export enum Ready { making, done, too-long, failed }
@@ -50,11 +53,36 @@ export global Editor {
     in property <Work> work: Work.none;
     in property <float> progress;
     in property <bool> sharing;
-    in-out property <Place> place: Place.discord;
+    in property <Place> place: Place.discord;
     in property <Ready> ready: Ready.making;
     in property <float> copied-part;
     in property <string> copy-size;
     in property <bool> copied;
+    // All of the picture for TikTok, and not only its middle.
+    in property <bool> whole;
+    // The places that give a link.
+    in property <[string]> hosts;
+    in property <int> host;
+    in property <string> host-name;
+    in property <bool> needs-key;
+    in property <bool> ready-to-send;
+    in property <bool> premium;
+    in property <LinkStep> link-step;
+    in property <float> sent;
+    // The link, or what went wrong.
+    in property <string> link;
+    callback choose-place(Place);
+    callback choose-shape(bool);
+    callback choose-host(int);
+    callback set-premium(bool);
+    callback save-key(string);
+    callback forget-key();
+    callback choose-file();
+    callback upload();
+    callback stop-upload();
+    callback copy-link();
+    callback open-link();
+    callback open-page();
     callback back();
     callback play();
     callback seek(float);
@@ -441,7 +469,7 @@ component PlaceRow {
     accessible-checkable: true;
     accessible-checked: chosen;
     accessible-action-default => { root.clicked(); }
-    Rectangle { border-radius: 7px; background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent; }
+    Rectangle { border-radius: 7px; background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent; animate background { duration: Motion.quick; } }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
@@ -456,63 +484,179 @@ component PlaceRow {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
-component Sharing {
+// The copy, which the user drags to where it goes.
+component DropBox inherits Rectangle {
+    in property <bool> upright;
+    in property <string> text;
+    property <bool> done: Editor.ready == Ready.done;
+    property <length> wide: root.upright ? 118px : root.width - 16px;
+    property <length> high: root.upright ? 210px : (root.width - 16px) * 9 / 16;
+    property <length> lift: drag.has-hover && root.done ? 4px : 0px;
+    animate lift { duration: Motion.usual; easing: ease-out-quart; }
+    height: self.high + 52px;
+    border-radius: Look.corner;
+    border-width: drag.has-hover && root.done ? 2px : 1px;
+    border-color: drag.has-hover && root.done ? Look.accent : #4a4a55;
+    animate border-color { duration: Motion.usual; }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 8px - root.lift;
+        width: root.wide;
+        height: root.high;
+        border-radius: root.upright ? 10px : 4px;
+        clip: true;
+        opacity: root.done ? 1 : 0.4;
+        animate opacity { duration: Motion.slow; }
+        Image { width: 100%; height: 100%; source: Editor.thumb; image-fit: cover; }
+        if root.upright && Editor.whole: Rectangle { background: #00000070; Image { width: 100%; height: self.width * 9 / 16; source: Editor.thumb; image-fit: contain; } }
+    }
+    if root.done: Sparkles { x: (parent.width - 60px) / 2; y: root.high / 2 - 22px; width: 60px; height: 60px; }
+    Words { y: parent.height - 40px; height: 36px; width: 100%; horizontal-alignment: center; vertical-alignment: center; font-weight: 600; text: root.done ? root.text : @tr("Making a copy that fits"); }
+    drag := TouchArea {
+        property <bool> going;
+        mouse-cursor: root.done ? grab : default;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.going = false; } }
+        moved => {
+            if (self.pressed && !self.going && root.done && abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px) {
+                self.going = true;
+                Editor.drag();
+            }
+        }
+    }
+}
+
+component Progress inherits Rectangle {
+    in property <float> part;
+    height: 6px;
+    border-radius: 3px;
+    background: Look.raised-more;
+    Rectangle { x: 0; width: parent.width * clamp(root.part, 0.02, 1); animate width { duration: Motion.usual; } border-radius: 3px; background: Look.accent; }
+}
+
+// How the copy is doing.
+component CopyState inherits Rectangle {
+    in property <string> text;
+    // As high with the bar as with the words, so what is below stays where it is.
+    height: 20px;
+    if Editor.ready == Ready.making: Progress { width: 100%; part: Editor.copied-part; }
+    if Editor.ready == Ready.done: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout { alignment: center; Image { width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: Look.good; } }
+        Words { horizontal-stretch: 1; vertical-alignment: center; text: root.text; }
+    }
+}
+
+component CopyProblem inherits VerticalLayout {
+    in property <string> too-long;
+    spacing: 12px;
+    HorizontalLayout { alignment: center; Image { width: 96px; height: 99px; source: @image-url("ghost/worried.svg"); } }
+    Words { horizontal-alignment: center; wrap: word-wrap; text: Editor.ready == Ready.too-long ? root.too-long : @tr("The copy could not be made."); }
+    if Editor.ready == Ready.failed: Button { height: 40px; text: @tr("Try again"); clicked => { Editor.share(true); } }
+}
+
+// A clip for a link.
+component LinkPlace inherits VerticalLayout {
+    property <bool> busy: Editor.link-step == LinkStep.preparing || Editor.link-step == LinkStep.sending;
+    property <bool> by-hand: Editor.host == 4;
+    spacing: 12px;
+    ComboBox {
+        height: 38px;
+        enabled: !root.busy;
+        model: Editor.hosts;
+        current-index: Editor.host;
+        accessible-label: @tr("Where the clip goes");
+        selected => { Editor.choose-host(self.current-index); }
+    }
+    Words {
+        color: Look.quiet;
+        font-size: 13px;
+        wrap: word-wrap;
+        text: Editor.host == 0 ? @tr("No account needed. Your clip stays unless nobody opens it for two years.")
+            : Editor.host == 1 ? @tr("No account needed. Your clip is deleted after 3 days.")
+            : root.by-hand ? @tr("You drop the clip on its website. Imgur takes up to a minute.")
+            : Editor.host == 5 ? @tr("Any place that gives you a file for ShareX (.sxcu).")
+            : @tr("With your own account there.");
+    }
+    if Editor.needs-key && !Editor.ready-to-send && Editor.host != 5: VerticalLayout {
+        spacing: 8px;
+        key := LineEdit { height: 38px; input-type: InputType.password; placeholder-text: @tr("Your key"); accepted(t) => { Editor.save-key(t); } }
+        Button { height: 40px; main: true; text: @tr("Save key"); enabled: key.text != ""; clicked => { Editor.save-key(key.text); } }
+        Words { color: Look.quiet; font-size: 13px; wrap: word-wrap; text: @tr("You find it in your account there. It stays on this PC, and only your Windows account can read it."); }
+    }
+    if Editor.host == 5 && !Editor.ready-to-send: Button { height: 40px; main: true; icon: @image-url("icons/folder.svg"); text: @tr("Choose the file"); clicked => { Editor.choose-file(); } }
+    if Editor.host == 2 && Editor.ready-to-send && !root.busy: Check { text: @tr("I have Premium (100 MB)"); on: Editor.premium; toggled => { Editor.set-premium(!Editor.premium); } }
+    if root.by-hand && (Editor.ready == Ready.making || Editor.ready == Ready.done): VerticalLayout {
+        spacing: 12px;
+        DropBox { text: @tr("Drag this to the page"); }
+        CopyState { text: Editor.copy-size; }
+        Button { height: 46px; main: true; icon: @image-url("icons/link.svg"); text: @tr("Open {}", "Imgur"); clicked => { Editor.open-page(); } }
+    }
+    if root.by-hand && (Editor.ready == Ready.too-long || Editor.ready == Ready.failed): CopyProblem { too-long: @tr("The clip is too long for this place. Keep a shorter part."); }
+    if Editor.ready-to-send && (Editor.link-step == LinkStep.none || Editor.link-step == LinkStep.failed): VerticalLayout {
+        spacing: 12px;
+        if Editor.link-step == LinkStep.failed: HorizontalLayout { alignment: center; Image { width: 76px; height: 78px; source: @image-url("ghost/worried.svg"); } }
+        if Editor.link-step == LinkStep.failed: Words { color: Look.danger; wrap: word-wrap; text: Editor.link; }
+        Button { height: 46px; main: true; icon: @image-url("icons/link.svg"); text: Editor.link-step == LinkStep.failed ? @tr("Try again") : @tr("Upload and copy link"); clicked => { Editor.upload(); } }
+        Words { color: Look.quiet; font-size: 13px; wrap: word-wrap; text: @tr("The clip goes to {}, which is not part of Kept. Anyone with the link can see it, and Kept cannot delete it.", Editor.host-name); }
+    }
+    if root.busy: VerticalLayout {
+        spacing: 12px;
+        Words { font-weight: 600; text: Editor.link-step == LinkStep.preparing ? @tr("Preparing the clip") : @tr("Uploading: {} %", round(Editor.sent * 100)); }
+        Progress { part: Editor.link-step == LinkStep.preparing ? Editor.copied-part : Editor.sent; }
+        Button { height: 40px; text: @tr("Cancel"); clicked => { Editor.stop-upload(); } }
+    }
+    if Editor.link-step == LinkStep.done: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout { alignment: center; Rectangle { width: 96px; height: 99px; Image { width: 100%; height: 100%; source: @image-url("ghost/happy.svg"); } Sparkles { width: 100%; height: 100%; } } }
+        Rectangle {
+            height: 40px;
+            border-radius: 6px;
+            background: Look.raised;
+            Words { x: 12px; width: parent.width - 24px; height: 100%; vertical-alignment: center; overflow: elide; text: Editor.link; }
+        }
+        Button { height: 46px; main: true; icon: @image-url("icons/copy.svg"); text: @tr("Copy link"); clicked => { Editor.copy-link(); } }
+        Button { height: 40px; text: @tr("Open it"); clicked => { Editor.open-link(); } }
+    }
+    if Editor.needs-key && Editor.ready-to-send && !root.busy: Button { height: 36px; plain: true; text: Editor.host == 5 ? @tr("Forget this place") : @tr("Forget my key"); clicked => { Editor.forget-key(); } }
+}
+
+component Sharing inherits ScrollView {
+    horizontal-scrollbar-policy: always-off;
     VerticalLayout {
+        width: root.width;
         alignment: start;
         spacing: 0px;
         HorizontalLayout {
             alignment: start;
             Button { height: 40px; plain: true; icon: @image-url("icons/back.svg"); text: @tr("Share"); label: @tr("Back"); clicked => { Editor.share(false); } }
         }
-        PlaceRow { icon: @image-url("icons/discord.svg"); back: #5865f2; name: "Discord"; note: @tr("No Nitro needed"); chosen: Editor.place == Place.discord; clicked => { Editor.place = Place.discord; } }
-        PlaceRow { icon: @image-url("icons/folder.svg"); back: #3a3a44; name: @tr("File"); note: @tr("Full quality"); chosen: Editor.place == Place.file; clicked => { Editor.place = Place.file; } }
+        PlaceRow { icon: @image-url("icons/discord.svg"); back: #5865f2; name: "Discord"; note: @tr("No Nitro needed"); chosen: Editor.place == Place.discord; clicked => { Editor.choose-place(Place.discord); } }
+        PlaceRow { icon: @image-url("icons/tiktok.svg"); back: #000000; name: "TikTok"; note: @tr("Upright"); chosen: Editor.place == Place.tiktok; clicked => { Editor.choose-place(Place.tiktok); } }
+        PlaceRow { icon: @image-url("icons/link.svg"); back: #6d5ce8; name: @tr("Link"); note: @tr("For anywhere"); chosen: Editor.place == Place.link; clicked => { Editor.choose-place(Place.link); } }
+        PlaceRow { icon: @image-url("icons/folder.svg"); back: #3a3a44; name: @tr("File"); note: @tr("Full quality"); chosen: Editor.place == Place.file; clicked => { Editor.choose-place(Place.file); } }
         Rectangle { height: 16px; }
         if Editor.place == Place.discord && (Editor.ready == Ready.making || Editor.ready == Ready.done): VerticalLayout {
             spacing: 12px;
-            box := Rectangle {
-                height: (self.width - 16px) * 9 / 16 + 48px;
-                border-radius: Look.corner;
-                border-width: drag.has-hover && Editor.ready == Ready.done ? 2px : 1px;
-                border-color: drag.has-hover && Editor.ready == Ready.done ? Look.accent : #4a4a55;
-                Image { x: 8px; y: 8px; width: parent.width - 16px; height: self.width * 9 / 16; source: Editor.thumb; image-fit: cover; opacity: Editor.ready == Ready.done ? 1 : 0.4; }
-                Words { y: parent.height - 38px; height: 36px; width: 100%; horizontal-alignment: center; vertical-alignment: center; font-weight: 600; text: Editor.ready == Ready.done ? @tr("Drag this into your chat") : @tr("Making a copy that fits"); }
-                drag := TouchArea {
-                    property <bool> going;
-                    mouse-cursor: Editor.ready == Ready.done ? grab : default;
-                    pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.going = false; } }
-                    moved => {
-                        if (self.pressed && !self.going && Editor.ready == Ready.done && abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 6px) {
-                            self.going = true;
-                            Editor.drag();
-                        }
-                    }
-                }
-            }
-            // As high as the line that takes its place, so the button below stays where it is.
-            if Editor.ready == Ready.making: Rectangle {
-                height: 20px;
-                Rectangle {
-                    height: 6px;
-                    border-radius: 3px;
-                    background: Look.raised-more;
-                    Rectangle { x: 0; width: parent.width * clamp(Editor.copied-part, 0.02, 1); border-radius: 3px; background: Look.accent; }
-                }
-            }
-            if Editor.ready == Ready.done: HorizontalLayout {
-                height: 20px;
-                spacing: 8px;
-                VerticalLayout { alignment: center; Image { width: 18px; height: 18px; source: @image-url("icons/check.svg"); colorize: Look.good; } }
-                Words { horizontal-stretch: 1; vertical-alignment: center; text: @tr("{}. It fits the 20 MB limit.", Editor.copy-size); }
-            }
+            DropBox { text: @tr("Drag this into your chat"); }
+            CopyState { text: @tr("{}. It fits the 20 MB limit.", Editor.copy-size); }
             Button { height: 46px; main: true; icon: @image-url("icons/copy.svg"); text: Editor.copied ? @tr("Copied") : @tr("Copy clip"); enabled: Editor.ready == Ready.done; clicked => { Editor.copy(); } }
             Words { horizontal-alignment: center; color: Look.quiet; wrap: word-wrap; text: @tr("Then press Ctrl+V in Discord."); }
         }
-        if Editor.place == Place.discord && (Editor.ready == Ready.too-long || Editor.ready == Ready.failed): VerticalLayout {
-            spacing: 12px;
-            HorizontalLayout { alignment: center; Image { width: 96px; height: 99px; source: @image-url("ghost/worried.svg"); } }
-            Words { horizontal-alignment: center; wrap: word-wrap; text: Editor.ready == Ready.too-long ? @tr("This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself.") : @tr("The copy could not be made."); }
-            if Editor.ready == Ready.failed: Button { height: 40px; text: @tr("Try again"); clicked => { Editor.share(true); } }
+        if Editor.place == Place.discord && (Editor.ready == Ready.too-long || Editor.ready == Ready.failed): CopyProblem { too-long: @tr("This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself."); }
+        if Editor.place == Place.tiktok && (Editor.ready == Ready.making || Editor.ready == Ready.done): VerticalLayout {
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                Button { height: 34px; horizontal-stretch: 1; chosen: !Editor.whole; text: @tr("Cropped"); clicked => { Editor.choose-shape(false); } }
+                Button { height: 34px; horizontal-stretch: 1; chosen: Editor.whole; text: @tr("With background"); clicked => { Editor.choose-shape(true); } }
+            }
+            DropBox { upright: true; text: @tr("Drag this to the page"); }
+            CopyState { text: "1080 × 1920 · " + Editor.copy-size; }
+            Button { height: 46px; main: true; icon: @image-url("icons/tiktok.svg"); text: @tr("Open {}", "TikTok"); clicked => { Editor.open-page(); } }
+            Words { horizontal-alignment: center; color: Look.quiet; font-size: 13px; wrap: word-wrap; text: @tr("It also suits Shorts and Reels."); }
         }
+        if Editor.place == Place.tiktok && (Editor.ready == Ready.too-long || Editor.ready == Ready.failed): CopyProblem { too-long: @tr("The clip is too long for this place. Keep a shorter part."); }
+        if Editor.place == Place.link: LinkPlace { }
         if Editor.place == Place.file: VerticalLayout {
             spacing: 12px;
             Words { wrap: word-wrap; color: Look.quiet; text: @tr("Saves the part you keep, with the sounds you chose, in the same quality."); }

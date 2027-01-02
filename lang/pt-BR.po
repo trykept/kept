@@ -248,9 +248,6 @@ msgstr "Abrir pasta"
 msgid "Search"
 msgstr "Buscar"
 
-msgid "{} apps"
-msgstr "{} apps"
-
 msgid "Copy for Discord"
 msgstr "Copiar para o Discord"
 
@@ -419,9 +416,6 @@ msgstr "Remover {}"
 msgid "Goals"
 msgstr "Gols"
 
-msgid "Hat tricks and overtime goals say so on the clip."
-msgstr "Hat-tricks e gols na prorrogação aparecem no clipe."
-
 msgid "Saves"
 msgstr "Defesas"
 
@@ -436,9 +430,6 @@ msgstr "O Kept salva suas melhores jogadas sozinho, com o motivo em cada clipe. 
 
 msgid "If the game is open, close it and open it again."
 msgstr "Se o jogo estiver aberto, feche e abra de novo."
-
-msgid "Goals, saves, assists and demolitions."
-msgstr "Gols, defesas, assistências e demolições."
 
 msgid "See it"
 msgstr "Ver"
@@ -527,9 +518,6 @@ msgstr "Teclas de clipe"
 msgid "Play clips"
 msgstr "Clipes de jogadas"
 
-msgid "Each game"
-msgstr "Cada jogo"
-
 msgid "Storage"
 msgstr "Armazenamento"
 
@@ -596,12 +584,6 @@ msgstr "Continuar gravando após a tecla"
 msgid "Adds a little of what happens next to the end of the clip."
 msgstr "Adiciona um pouco do que vem depois ao fim do clipe."
 
-msgid "Record games"
-msgstr "Gravar jogos"
-
-msgid "Kept holds the last moments of your game, and saves them when you press the key or something good happens."
-msgstr "O Kept guarda os últimos momentos do seu jogo e salva quando você aperta a tecla ou acontece algo bom."
-
 msgid "Record the screen when there is no game"
 msgstr "Gravar a tela quando não há jogo"
 
@@ -635,12 +617,6 @@ msgstr "Qualidade da gravação"
 msgid "For new clips. Every choice plays on any phone, computer or website."
 msgstr "Para os novos clipes. Todas as opções tocam em qualquer celular, computador ou site."
 
-msgid "By hand"
-msgstr "À mão"
-
-msgid "You can leave these as they are."
-msgstr "Você pode deixar tudo como está."
-
 msgid "Picture size"
 msgstr "Tamanho da imagem"
 
@@ -652,9 +628,6 @@ msgstr "Quadros por segundo"
 
 msgid "Fixed bitrate"
 msgstr "Taxa de bits fixa"
-
-msgid "Replaces the four choices above. Choose one of them to go back."
-msgstr "Substitui as quatro opções acima. Escolha uma delas para voltar."
 
 msgid "Record the microphone"
 msgstr "Gravar o microfone"
@@ -685,9 +658,6 @@ msgstr "Apps que nunca são gravados"
 
 msgid "Their sound never reaches a clip, not even on a track of its own."
 msgstr "O som deles nunca chega a um clipe, nem em uma faixa própria."
-
-msgid "Games appear here once they have a clip. The length is for your first key."
-msgstr "Os jogos aparecem aqui quando têm um clipe. A duração é a da sua primeira tecla."
 
 msgid "Record {}"
 msgstr "Gravar {}"
@@ -751,12 +721,6 @@ msgstr "Esperando um jogo"
 
 msgid "Recording is off"
 msgstr "A gravação está desativada"
-
-msgid "Recorder stopped"
-msgstr "Gravador parado"
-
-msgid "Start it"
-msgstr "Iniciar"
 
 msgid "Clip {} s"
 msgstr "Clipe {} s"
@@ -987,9 +951,6 @@ msgstr "Aperte a tecla que você quer"
 
 msgid "Click the key to change it"
 msgstr "Clique na tecla para mudar"
-
-msgid "Quietly, beside the clock"
-msgstr "Em silêncio, ao lado do relógio"
 
 msgid "Kept is free and open source. If you like it, you can show it on your Discord profile."
 msgstr "O Kept é grátis e de código aberto. Se você gostar, pode mostrá-lo no seu perfil do Discord."
@@ -1421,3 +1382,176 @@ msgstr "{} já faz outra coisa no Kept."
 
 msgid "Choose your language"
 msgstr "Escolha seu idioma"
+
+msgid "On"
+msgstr "Sim"
+
+msgid "Off"
+msgstr "Não"
+
+msgid "Games with play clips"
+msgstr "Jogos com clipes de jogadas"
+
+msgid "about {} Mbps"
+msgstr "cerca de {} Mbps"
+
+msgid "You choose the size, the speed and the bitrate"
+msgstr "Você escolhe o tamanho, os fps e a taxa de bits"
+
+msgid "Game settings"
+msgstr "Ajustes por jogo"
+
+msgid "Kept starts by itself when you open a game, and stops when you close it. While it waits for one, it records nothing."
+msgstr "O Kept começa sozinho quando você abre um jogo e para quando você o fecha. Enquanto espera, não grava nada."
+
+msgid "Different settings for one game"
+msgstr "Ajustes diferentes para um jogo"
+
+msgid "Every game is recorded with your usual settings. Here you can give one of them longer or shorter clips, or tell Kept not to record it."
+msgstr "Todos os jogos são gravados com os seus ajustes de sempre. Aqui você pode dar a um deles clipes mais longos ou mais curtos, ou dizer ao Kept para não gravá-lo."
+
+msgid "{} keeps {}"
+msgstr "{} guarda {}"
+
+msgid "Kept does not record this game"
+msgstr "O Kept não grava este jogo"
+
+msgid "Your games appear here once they have a clip."
+msgstr "Seus jogos aparecem aqui quando têm algum clipe."
+
+msgid "Looking for your apps…"
+msgstr "Procurando seus apps…"
+
+msgid "No app matches"
+msgstr "Nenhum app corresponde"
+
+msgid "Look for it by hand"
+msgstr "Procurar à mão"
+
+# Links, TikTok and the search for games
+
+msgid "Another one (ShareX file)"
+msgstr "Outro (arquivo do ShareX)"
+
+msgid "Any place that gives you a file for ShareX (.sxcu)."
+msgstr "Qualquer serviço que te dê um arquivo para o ShareX (.sxcu)."
+
+msgid "Choose the file"
+msgstr "Escolher o arquivo"
+
+msgid "Copy link"
+msgstr "Copiar link"
+
+msgid "Drag this to the page"
+msgstr "Arraste isto para a página"
+
+msgid "For anywhere"
+msgstr "Para qualquer lugar"
+
+msgid "Forget my key"
+msgstr "Esquecer minha chave"
+
+msgid "Forget this place"
+msgstr "Esquecer este serviço"
+
+msgid "Cropped"
+msgstr "Cortado"
+
+msgid "Getting ready"
+msgstr "Preparando o gravador"
+
+msgid "I have Premium (100 MB)"
+msgstr "Tenho Premium (100 MB)"
+
+msgid "It also suits Shorts and Reels."
+msgstr "Também serve para Shorts e Reels."
+
+msgid "Its address is not a safe one (https)."
+msgstr "O endereço dele não é seguro (https)."
+
+msgid "Kept cannot record now"
+msgstr "O Kept não consegue gravar agora"
+
+msgid "Kept cannot send files the way this one asks for."
+msgstr "O Kept não consegue enviar arquivos do jeito que este serviço pede."
+
+msgid "Kept has no play clips for “{}” yet. Your clip key works in it all the same."
+msgstr "O Kept ainda não tem clipes de jogadas para “{}”. Sua tecla de clipe funciona nele mesmo assim."
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Link copied. Paste it wherever you want."
+msgstr "Link copiado. Cole onde quiser."
+
+msgid "No account needed. Your clip is deleted after 3 days."
+msgstr "Sem conta. Seu clipe é apagado depois de 3 dias."
+
+msgid "No account needed. Your clip stays unless nobody opens it for two years."
+msgstr "Sem conta. Seu clipe fica, a menos que ninguém o abra por dois anos."
+
+msgid "Open it"
+msgstr "Abrir link"
+
+msgid "Open {}"
+msgstr "Abrir {}"
+
+msgid "Preparing the clip"
+msgstr "Preparando o clipe"
+
+msgid "Save key"
+msgstr "Salvar chave"
+
+msgid "Search for a game"
+msgstr "Buscar um jogo"
+
+msgid "The clip goes to {}, which is not part of Kept. Anyone with the link can see it, and Kept cannot delete it."
+msgstr "O clipe vai para {}, que não faz parte do Kept. Qualquer pessoa com o link pode ver, e o Kept não pode apagar."
+
+msgid "The clip is too big for {}."
+msgstr "O clipe é grande demais para {}."
+
+msgid "The clip is too long for this place. Keep a shorter part."
+msgstr "O clipe é longo demais para este serviço. Fique com uma parte mais curta."
+
+msgid "This file uses something of ShareX that Kept does not have."
+msgstr "Este arquivo usa algo do ShareX que o Kept não tem."
+
+msgid "This is not a file for ShareX."
+msgstr "Este não é um arquivo para o ShareX."
+
+msgid "Upload and copy link"
+msgstr "Enviar e copiar link"
+
+msgid "Uploading: {} %"
+msgstr "Enviando: {} %"
+
+msgid "Upright"
+msgstr "Vertical"
+
+msgid "Where the clip goes"
+msgstr "Para onde vai o clipe"
+
+msgid "With background"
+msgstr "Com fundo"
+
+msgid "Windows could not hide the key."
+msgstr "O Windows não conseguiu proteger a chave."
+
+msgid "With your own account there."
+msgstr "Com a sua própria conta lá."
+
+msgid "You drop the clip on its website. Imgur takes up to a minute."
+msgstr "Você solta o clipe no site deles. O Imgur aceita até um minuto."
+
+msgid "You find it in your account there. It stays on this PC, and only your Windows account can read it."
+msgstr "Você a encontra na sua conta lá. Ela fica neste PC, e só a sua conta do Windows pode lê-la."
+
+msgid "Your key"
+msgstr "Sua chave"
+
+msgid "{} answered {}."
+msgstr "{} respondeu {}."
+
+msgid "{} did not accept the key."
+msgstr "{} não aceitou a chave."

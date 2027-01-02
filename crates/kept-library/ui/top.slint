@@ -1,10 +1,10 @@
 // The window's own title bar: what the recorder is doing, and what each key does.
-import { Look, Words, Button, KeyCap, Grip, WindowButtons } from "parts.slint";
+import { Motion, Look, Words, Button, KeyCap, Grip, WindowButtons } from "parts.slint";
 
-export enum Recorder { stopped, off, waiting, starting, recording, problem }
+export enum Recorder { opening, stopped, waiting, starting, recording, problem }
 
 export global Top {
-    in property <Recorder> recorder: Recorder.stopped;
+    in property <Recorder> recorder: Recorder.opening;
     in property <string> game;
     in property <[string]> keys;
     in property <int> seconds;
@@ -24,6 +24,7 @@ component Action inherits HorizontalLayout {
     in property <bool> active;
     in property <bool> narrow;
     property <color> color: active ? Look.danger : Look.quiet;
+    animate color { duration: Motion.usual; }
     accessible-role: text;
     accessible-label: label;
     if !root.narrow: HorizontalLayout {
@@ -47,6 +48,14 @@ export component TopBar inherits Rectangle {
     in property <string> quality;
     // The quality in use is the usual one.
     in property <bool> recommended;
+    // One hop when a recording starts, and a blink when the quality changes.
+    property <bool> hop;
+    property <bool> blink;
+    Timer { interval: 170ms; running: root.hop; triggered => { root.hop = false; } }
+    Timer { interval: 120ms; running: root.blink; triggered => { root.blink = false; } }
+    property <bool> recording: Top.recorder == Recorder.recording;
+    changed recording => { if (self.recording) { self.hop = true; } }
+    changed quality => { self.blink = true; }
     property <bool> narrow: root.width < 1260px;
     callback open-quality();
     height: 52px;
@@ -65,8 +74,10 @@ export component TopBar inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 Image {
-                    width: 19px;
-                    height: 19px;
+                    width: root.hop ? 27px : 19px;
+                    height: self.width;
+                    animate width { duration: Motion.usual; easing: ease-out-back; }
+                    animate colorize { duration: Motion.slow; }
                     source: @image-url("icons/pad.svg");
                     colorize: Top.recorder == Recorder.recording ? Look.good : Top.recorder == Recorder.problem ? Look.danger : Look.text;
                 }
@@ -80,17 +91,17 @@ export component TopBar inherits Rectangle {
                     : Top.recorder == Recorder.starting ? @tr("Starting {}", Top.game)
                     : Top.recorder == Recorder.problem ? @tr("Cannot record {}", Top.game)
                     : Top.recorder == Recorder.waiting ? @tr("Waiting for a game")
-                    : Top.recorder == Recorder.off ? @tr("Recording is off")
-                    : @tr("Recorder stopped");
+                    : Top.recorder == Recorder.opening ? @tr("Getting ready")
+                    : @tr("Kept cannot record now");
             }
         }
         if Top.recorder == Recorder.stopped: VerticalLayout {
             alignment: center;
-            Button { height: 32px; text: @tr("Start it"); main: true; clicked => { Top.start-recorder(); } }
+            Button { height: 32px; text: @tr("Try again"); main: true; clicked => { Top.start-recorder(); } }
         }
         if Top.recorder != Recorder.stopped: HorizontalLayout {
             spacing: root.narrow ? 14px : 26px;
-            if Top.recorder != Recorder.off: Action { narrow: root.narrow; keys: Top.keys; label: @tr("Clip {} s", Top.seconds); }
+            Action { narrow: root.narrow; keys: Top.keys; label: @tr("Clip {} s", Top.seconds); }
             if Top.long-key.length > 0: Action { narrow: root.narrow; keys: Top.long-key; label: @tr("Long recording"); active: Top.long; }
             if Top.desktop-key.length > 0: Action { narrow: root.narrow; keys: Top.desktop-key; label: @tr("Record desktop"); active: Top.desktop; }
             if Top.screenshot-key.length > 0: Action { narrow: root.narrow; keys: Top.screenshot-key; label: @tr("Screenshot"); }
@@ -99,9 +110,10 @@ export component TopBar inherits Rectangle {
         VerticalLayout {
             alignment: center;
             pill := Rectangle {
-                height: 32px;
+                height: 42px;
                 border-radius: 6px;
                 background: pill-touch.has-hover ? Look.raised : transparent;
+                animate background { duration: Motion.quick; }
                 accessible-role: button;
                 accessible-label: @tr("Recording quality") + ": " + root.quality + (root.recommended ? ", " + @tr("Recommended") : "");
                 accessible-action-default => { root.open-quality(); }
@@ -110,7 +122,11 @@ export component TopBar inherits Rectangle {
                     padding-right: 10px;
                     spacing: 7px;
                     if root.recommended: VerticalLayout { alignment: center; Image { width: 15px; height: 15px; source: @image-url("icons/star-on.svg"); colorize: pill-touch.has-hover ? Look.star : Look.quiet; } }
-                    name := Words { min-width: name.preferred-width; text: root.quality; color: pill-touch.has-hover ? Look.text : #cfcfd8; vertical-alignment: center; }
+                    VerticalLayout {
+                        alignment: center;
+                        Words { text: @tr("Quality"); color: Look.quiet; font-size: 11px; }
+                        name := Words { min-width: name.preferred-width; text: root.quality; font-weight: 600; opacity: root.blink ? 0 : 1; animate opacity { duration: root.blink ? 0ms : Motion.slow; } }
+                    }
                 }
                 pill-touch := TouchArea { mouse-cursor: pointer; clicked => { root.open-quality(); } }
             }

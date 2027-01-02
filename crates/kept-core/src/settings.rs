@@ -109,16 +109,48 @@ pub struct AudioSettings {
     pub voice_apps: Vec<String>,
 }
 
+/// Programs that people talk with. Those that are not on a PC do nothing there.
+pub const VOICE_APPS: [&str; 27] = [
+    "discord",
+    "discordptb",
+    "discordcanary",
+    "vesktop",
+    "steamwebhelper",
+    "teamspeak",
+    "ts3client_win64",
+    "ts3client_win32",
+    "mumble",
+    "guilded",
+    "element",
+    "skype",
+    "zoom",
+    "ms-teams",
+    "teams",
+    "slack",
+    "telegram",
+    "whatsapp",
+    "whatsapp.root",
+    "signal",
+    "viber",
+    "line",
+    "wechat",
+    "ciscocollabhost",
+    "kook",
+    "stoat-desktop",
+    "revolt-desktop",
+];
+/// What the first version knew.
+const OLD_VOICE_APPS: [&str; 5] = ["discord", "teamspeak", "ts3client_win64", "mumble", "steamwebhelper"];
+
 impl Default for AudioSettings {
     fn default() -> Self {
-        let voice = ["discord", "teamspeak", "ts3client_win64", "mumble", "steamwebhelper"];
         Self {
             microphone: None,
             record_microphone: true,
             mic_mono: true,
             isolate_voice: true,
             never_record: vec![],
-            voice_apps: voice.map(String::from).to_vec(),
+            voice_apps: VOICE_APPS.map(String::from).to_vec(),
         }
     }
 }
@@ -247,6 +279,15 @@ impl Settings {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Self::default(),
             Err(e) => return Err(e.into()),
         };
+        // Kept is closed by those who want no recording. Older versions had a switch for it, whose
+        // place is gone. A single game can still be left out.
+        if s.mode == CaptureMode::Off {
+            s.mode = CaptureMode::Manual;
+        }
+        // A list that nobody changed grows with Kept's own.
+        if s.audio.voice_apps == OLD_VOICE_APPS {
+            s.audio.voice_apps = VOICE_APPS.map(String::from).to_vec();
+        }
         let mut warnings = vec![];
         s.limit(&mut warnings);
         Ok((s, warnings))
@@ -399,6 +440,28 @@ mod tests {
         let dota = s.for_game("dota 2");
         assert_eq!((dota.hotkeys[0].seconds, dota.video.fps, dota.mode), (60, 120, CaptureMode::Off));
         assert_eq!(s.for_game("cs2"), s);
+    }
+
+    #[test]
+    fn an_untouched_list_of_voice_apps_grows() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("settings.toml");
+        let load = |list: &[&str]| {
+            std::fs::write(&path, format!("[audio]\nvoice_apps = {list:?}\n")).unwrap();
+            Settings::load(&path).unwrap().0.audio.voice_apps
+        };
+        assert_eq!(load(&OLD_VOICE_APPS), VOICE_APPS);
+        assert_eq!(load(&["discord"]), ["discord"]);
+    }
+
+    #[test]
+    fn recording_cannot_stay_off_for_every_game() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("settings.toml");
+        std::fs::write(&path, "mode = \"off\"\n[games.chess]\nenabled = false\n").unwrap();
+        let s = Settings::load(&path).unwrap().0;
+        assert_eq!(s.mode, CaptureMode::Manual);
+        assert_eq!(s.for_game("chess").mode, CaptureMode::Off);
     }
 
     #[test]

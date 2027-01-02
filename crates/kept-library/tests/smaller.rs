@@ -4,8 +4,8 @@ use kept_core::buffer::{ClipData, TrackData};
 use kept_core::mp4::{self, codec_config};
 use kept_core::settings::Quality;
 use kept_core::*;
-use kept_library::edit::{fit_into, make_smaller, Fitted, Smaller};
-use kept_platform::{new_aac_encoder, PlatformError};
+use kept_library::edit::{fit_into, make_smaller, upright, Fitted, Smaller};
+use kept_platform::{new_aac_encoder, PlatformError, Shape};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -140,4 +140,48 @@ fn a_long_clip_that_already_fits_is_not_refused() {
     // Too few bytes for a new picture, and still enough for the one it has.
     let Fitted::Done(size) = fit_into(&path, &[], None, 60_000, &to, |_| true).unwrap() else { panic!() };
     assert!(size <= 60_000, "{size}");
+}
+
+/// How bright a small part of the first picture is, from 0 to 255.
+fn light(file: &Path, x: u32, y: u32) -> u8 {
+    let crop = format!("crop=8:8:{x}:{y},scale=1:1:flags=area,format=gray");
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(file)
+        .args(["-vf", &crop, "-frames:v", "1", "-f", "rawvideo", "-"])
+        .output()
+        .unwrap();
+    out.stdout[0]
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn an_upright_copy_fills_a_phone() {
+    let d = tempfile::tempdir().unwrap();
+    // White in the middle, grey at the sides.
+    let path = clip_of(
+        d.path(),
+        "color=0x606060:s=640x360:r=30:d=2,drawbox=x=220:y=0:w=200:h=360:color=white:t=fill,format=yuv420p",
+    );
+    let to = d.path().join("up.mp4");
+    let make = |shape, part| {
+        let _ = std::fs::remove_file(&to);
+        upright(&path, &[], part, shape, 250_000_000, &to, |_| true).unwrap()
+    };
+    let Fitted::Done(_) = make(Shape::Whole, Some((1_000_000, 2_000_000))) else { panic!() };
+    let c = mp4::open_clip(&to).unwrap();
+    assert_eq!((c.video_format.width, c.video_format.height, c.tracks.len()), (1080, 1920, 1));
+    assert!((c.end - c.start - 1_000_000).abs() < 50_000);
+    // All of it is there, sides too, and there is light above and below instead of black.
+    let (side, middle, above) = (light(&to, 40, 950), light(&to, 540, 950), light(&to, 540, 200));
+    assert!((70..130).contains(&side) && middle > 220 && above > 150, "{side} {middle} {above}");
+
+    let Fitted::Done(_) = make(Shape::Fill, None) else { panic!() };
+    for (x, y) in [(20, 20), (1050, 1900), (540, 950)] {
+        assert!(light(&to, x, y) > 220, "{x} {y}");
+    }
+    std::fs::remove_file(&to).unwrap();
+    assert_eq!(upright(&path, &[], None, Shape::Fill, 1_000, &to, |_| true).unwrap(), Fitted::TooLong);
+    assert_eq!(upright(&path, &[], None, Shape::Fill, 1 << 28, &to, |_| false).unwrap(), Fitted::Stopped);
+    assert_eq!(files(d.path()), ["clip.mp4"]);
 }

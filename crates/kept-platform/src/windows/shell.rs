@@ -81,6 +81,41 @@ pub fn full_screen() -> bool {
     state.is_ok_and(|s| [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&s))
 }
 
+/// Asks another program to close its windows of this kind, as when the user closes them.
+pub fn close_windows(program: &Path, class: &str) {
+    use windows::core::BOOL;
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    struct Search<'a>(&'a Path, &'a str);
+    unsafe extern "system" fn look(w: HWND, search: LPARAM) -> BOOL {
+        let s = &*(search.0 as *const Search);
+        let mut name = [0u16; 64];
+        let len = GetClassNameW(w, &mut name).max(0) as usize;
+        let mut pid = 0;
+        GetWindowThreadProcessId(w, Some(&mut pid));
+        if String::from_utf16_lossy(&name[..len]) == s.1 && super::process_path(pid).as_deref() == Some(s.0) {
+            let _ = PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
+        true.into()
+    }
+    let s = Search(program, class);
+    let _ = unsafe { EnumWindows(Some(look), LPARAM(&raw const s as isize)) };
+}
+
+/// Whether the user is in one of this program's windows.
+pub fn in_front() -> bool {
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
+    pid == std::process::id()
+}
+
+/// Whether the user wants things to move. Windows has a switch for it.
+pub fn animates() -> bool {
+    let mut on = windows::core::BOOL(1);
+    let to = Some((&raw mut on).cast());
+    let known = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, to, Default::default()) };
+    known.is_err() || on.as_bool()
+}
+
 /// The title of another program's window. None when there is no such window.
 pub fn window_title(class: &str) -> Option<String> {
     unsafe {
@@ -107,6 +142,8 @@ pub fn tell(class: &str, text: &str) {
 pub enum Pick {
     Folder,
     Program,
+    /// What an uploader gives its users for ShareX.
+    Sharex,
 }
 
 /// Asks the user for a folder or a program. None when they change their mind. Blocks, so it
@@ -119,6 +156,10 @@ pub fn pick(what: Pick) -> Option<PathBuf> {
             Pick::Folder => {
                 let options = ask.GetOptions().ok()?;
                 ask.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+            }
+            Pick::Sharex => {
+                let kind = COMDLG_FILTERSPEC { pszName: w!("*.sxcu"), pszSpec: w!("*.sxcu;*.json") };
+                ask.SetFileTypes(&[kind]).ok()?;
             }
             Pick::Program => {
                 let kind = COMDLG_FILTERSPEC { pszName: w!("*.exe"), pszSpec: w!("*.exe") };

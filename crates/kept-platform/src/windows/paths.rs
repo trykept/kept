@@ -26,6 +26,8 @@ pub struct Paths {
     pub question: PathBuf,
     /// Favorites, titles and app sounds.
     pub library: PathBuf,
+    /// Where clips go for a link, with the user's keys, which only their account can read.
+    pub links: PathBuf,
     /// Used when the settings do not name a folder.
     pub clips: PathBuf,
     pub window_class: String,
@@ -65,6 +67,7 @@ impl Paths {
                 changed: d.join("changed"),
                 question: d.join("ask-rocket-league"),
                 library: d.join("library.json"),
+                links: d.join("links.json"),
                 clips: d.join("clips"),
                 window_class: window_class(Some(&d)),
             });
@@ -74,6 +77,7 @@ impl Paths {
         Some(Self {
             settings: roaming.join("settings.toml"),
             library: roaming.join("library.json"),
+            links: roaming.join("links.json"),
             buffer: local.join("buffer"),
             icons: local.join("icons"),
             shared: local.join("shared"),

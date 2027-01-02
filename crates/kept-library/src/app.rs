@@ -1,6 +1,7 @@
 //! The list of clips and everything around it. All of this runs on the window's thread.
 
 use crate::editor::Edit;
+use crate::links::Links;
 use crate::thumbs::{Pixels, Thumbs};
 use crate::*;
 use kept_core::presence::Doing;
@@ -10,6 +11,8 @@ use kept_core::update::Update;
 use kept_core::{texts, tr, Micros};
 use kept_library::catalog::{self, Clip, Library as Saved, Order as Sorting, Used};
 use kept_library::names;
+use kept_platform::apps::InstalledApp;
+use kept_platform::libraries::{self, Installed};
 use kept_platform::paths::Paths;
 use kept_platform::{icons, shell, PlatformError};
 use slint::{
@@ -22,6 +25,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
+/// A recorder that did not open in this many looks will not do so by itself.
+const MANY_LOOKS: u32 = 8;
 /// How many looks go by before the folders are added up again.
 const COUNT_EVERY: u32 = 15;
 /// Longer than the longest clip by this much is a long recording.
@@ -47,6 +52,15 @@ pub struct App {
     show: Show,
     order: Order,
     icons: HashMap<String, Image>,
+    /// The apps on this PC, looked for when the settings are first seen.
+    pub apps: Option<Vec<InstalledApp>>,
+    pub finding: bool,
+    /// How many looks in a row found no recorder.
+    missing: u32,
+    pub links: Links,
+    pub app_icons: HashMap<String, Image>,
+    /// The games on this PC, which give clips their real names and pictures.
+    installed: Vec<Installed>,
     used: Used,
     longest: Micros,
     looks: u32,
@@ -117,7 +131,6 @@ pub fn start(window: &Main, paths: Paths) {
     let mut app = App {
         window: window.as_weak(),
         dir: paths.clips.clone(),
-        paths,
         saved,
         clips: vec![],
         folder_time: None,
@@ -127,6 +140,12 @@ pub fn start(window: &Main, paths: Paths) {
         show: Show::All,
         order: Order::Newest,
         icons: HashMap::new(),
+        apps: None,
+        finding: true,
+        missing: 0,
+        links: Links::open(&paths.links),
+        app_icons: HashMap::new(),
+        installed: libraries::installed(),
         used: Used::default(),
         longest: Micros::MAX,
         looks: 0,
@@ -144,9 +163,12 @@ pub fn start(window: &Main, paths: Paths) {
         quitting: false,
         found: None,
         install: None,
+        paths,
         _look: look,
     };
+    window.global::<Motion>().set_still(!shell::animates());
     app.read_settings();
+    crate::config::advise(app.dir.clone());
     app.look();
     if broken {
         app.tell(Notice::LibraryBroken, "");
@@ -179,6 +201,14 @@ pub fn start(window: &Main, paths: Paths) {
     });
     list.on_wanted(|file| with(|a| a.want(&file)));
     list.on_open(|file| with(|a| a.open(&file)));
+    list.on_rename(|file, title| {
+        with(|a| {
+            if a.set_title(&file, &title) {
+                a.save_library();
+            }
+        })
+    });
+    list.on_renamed(|| with(|a| a.list()));
     list.on_favorite(|file| with(|a| a.flip_favorite(&file)));
     let top = window.global::<Top>();
     let frame = window.global::<Frame>();
@@ -190,9 +220,10 @@ pub fn start(window: &Main, paths: Paths) {
         slint::CloseRequestResponse::KeepWindowShown
     });
     top.on_start_recorder(|| {
-        if let Ok(exe) = std::env::current_exe() {
-            open(exe.with_file_name("kept.exe"));
-        }
+        with(|a| {
+            a.missing = 0;
+            a.look();
+        })
     });
     list.on_open_folder(|| {
         with(|a| {
@@ -299,19 +330,37 @@ impl App {
         }
     }
 
+    /// Recording is what Kept is for, so its recorder never stays closed while the window is open.
+    fn start_recorder(&mut self) -> Recorder {
+        let program = std::env::current_exe().map(|p| p.with_file_name("kept.exe"));
+        let Some(program) = program.ok().filter(|p| p.exists()) else { return Recorder::Stopped };
+        self.missing += 1;
+        if self.missing > MANY_LOOKS {
+            return Recorder::Stopped;
+        }
+        // It takes a moment to open.
+        if self.missing % 4 == 1 {
+            open(program);
+        }
+        Recorder::Opening
+    }
+
     fn look(&mut self) {
         let idle = Report { status: Status::Waiting, long: false, desktop: false };
         let report =
             shell::window_title(&self.paths.window_class).map(|t| Report::from_title(&t).unwrap_or(idle));
         let (state, game) = match report.as_ref().map(|r| r.status.clone()) {
-            None => (Recorder::Stopped, String::new()),
-            Some(Status::Off) => (Recorder::Off, String::new()),
-            Some(Status::Waiting) => (Recorder::Waiting, String::new()),
+            None => (self.start_recorder(), String::new()),
+            Some(Status::Off | Status::Waiting) => (Recorder::Waiting, String::new()),
             Some(Status::Starting(g)) => (Recorder::Starting, g),
             Some(Status::Recording(g)) => (Recorder::Recording, g),
             Some(Status::Problem(g)) => (Recorder::Problem, g),
         };
+        if report.is_some() {
+            self.missing = 0;
+        }
         self.ui(|w| {
+            w.global::<Motion>().set_awake(shell::in_front());
             let top = w.global::<Top>();
             top.set_recorder(state);
             top.set_game(game.into());
@@ -386,7 +435,12 @@ impl App {
 
     pub fn refresh(&mut self) {
         self.folder_time = modified(&self.dir);
-        let new = catalog::clips(&self.dir, &self.clips);
+        let mut new = catalog::clips(&self.dir, &self.clips);
+        for c in &mut new {
+            if let Some(real) = libraries::real_name(&self.installed, &c.game) {
+                c.game = real;
+            }
+        }
         // A clip that changed needs its new picture.
         for c in &self.clips {
             if !new.contains(c) {
@@ -441,15 +495,22 @@ impl App {
     }
 
     /// An app's icon, or an empty picture.
-    pub fn icon(&mut self, program: Option<&str>) -> Image {
+    pub fn icon(&mut self, program: Option<&str>, game: &str) -> Image {
         let Some(program) = program else { return Image::default() };
-        let dir = &self.paths.icons;
+        let (dir, installed) = (&self.paths.icons, &self.installed);
         let made = self.icons.entry(program.to_lowercase()).or_insert_with(|| {
-            let Some(pixels) = icons::find(dir, program) else { return Image::default() };
+            let Some(pixels) = icons::find(dir, program, installed, game) else { return Image::default() };
             let b = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(&pixels, icons::SIZE, icons::SIZE);
             Image::from_rgba8(b)
         });
         made.clone()
+    }
+
+    /// The picture of a game that has a clip.
+    pub fn game_icon(&mut self, game: &str) -> Image {
+        let same = |c: &&Clip| c.game.eq_ignore_ascii_case(game) && c.program.is_some();
+        let program = self.clips.iter().find(same).and_then(|c| c.program.clone());
+        self.icon(program.as_deref(), game)
     }
 
     pub fn clip(&self, file: &str) -> Option<&Clip> {
@@ -477,7 +538,7 @@ impl App {
             match games.iter_mut().find(|g| g.name == game) {
                 Some(g) => g.count += 1,
                 None => {
-                    let icon = self.icon(program.as_deref());
+                    let icon = self.icon(program.as_deref(), &game);
                     games.push(Game { name: game.into(), count: 1, icon });
                 }
             }
@@ -500,6 +561,8 @@ impl App {
             },
         );
         let (now, by_size) = (shell::now(), self.order == Order::Biggest);
+        let picture_of =
+            |game: &str| games.iter().find(|g| g.name == game).map(|g| g.icon.clone()).unwrap_or_default();
         let mut groups: Vec<(String, &str, Vec<Card>)> = vec![];
         for c in &shown {
             let notes = self.saved.notes(&c.file);
@@ -511,10 +574,12 @@ impl App {
             }
             let card = Card {
                 file: c.file.as_str().into(),
+                name: self.title(c).into(),
                 title: title.into(),
                 length: names::length(c.length).into(),
-                apps: c.apps as i32,
-                size: if by_size { names::size(c.size).into() } else { "".into() },
+                size: names::size(c.size).into(),
+                game: c.game.as_str().into(),
+                icon: picture_of(&c.game),
                 favorite: notes.favorite,
                 tag: tag(c).into(),
                 loaded: picture.is_some(),
@@ -534,11 +599,10 @@ impl App {
                 self.cards.push(Rc::default());
             }
             update(&self.cards[n], cards);
-            let icon = games.iter().find(|g| g.name == game).map(|g| g.icon.clone()).unwrap_or_default();
             rows.push(Group {
                 day: day.into(),
                 game: game.into(),
-                icon,
+                icon: picture_of(game),
                 cards: self.cards[n].clone().into(),
             });
         }
@@ -598,6 +662,18 @@ impl App {
             }
         }
         self.row(&file, |c| (c.loaded, c.thumb) = (true, picture));
+    }
+
+    /// Gives a clip a name, or takes it away when it is empty. True if that changed anything.
+    pub fn set_title(&mut self, file: &str, title: &str) -> bool {
+        let Some(c) = self.clip(file) else { return false };
+        let title = title.trim();
+        if title == self.title(c) {
+            return false;
+        }
+        let new = (!title.is_empty() && title != Self::plain_title(c)).then(|| title.to_string());
+        self.saved.change(file, |n| n.title = new);
+        true
     }
 
     pub fn flip_favorite(&mut self, file: &str) {

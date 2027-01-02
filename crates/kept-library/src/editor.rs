@@ -209,7 +209,7 @@ impl App {
     }
 
     pub fn open(&mut self, file: &str) {
-        let Some(path) = self.clip(file).map(|c| c.path.clone()) else { return };
+        let Some((path, game)) = self.clip(file).map(|c| (c.path.clone(), c.game.clone())) else { return };
         let clip = match mp4::open_clip(&path) {
             Ok(c) => c,
             Err(e) => return self.tell(Notice::CannotOpen, &e.to_string()),
@@ -225,8 +225,13 @@ impl App {
         let rows = Rc::new(VecModel::default());
         for a in &apps {
             rows.push(Sound {
-                icon: self.icon(a.exe.as_deref()),
-                name: names::app(&a.name).into(),
+                icon: self.icon(a.exe.as_deref(), ""),
+                // The file may hold only the name of the game's program.
+                name: if a.kind == SourceKind::Game && !game.is_empty() {
+                    game.as_str().into()
+                } else {
+                    names::app(&a.name).into()
+                },
                 source: match a.kind {
                     SourceKind::Game => Source::Game,
                     SourceKind::VoiceChat => Source::Voice,
@@ -282,6 +287,8 @@ impl App {
             w.set_notice(Notice::None);
             w.set_editing(true);
         });
+        self.forget_link();
+        self.show_links();
         self.start_player(clip, part.0);
         self.show_header();
         self.show_sounds();
@@ -465,13 +472,9 @@ impl App {
     fn rename(&mut self, title: &str) {
         let Some(e) = &self.edit else { return };
         let file = e.file.clone();
-        let Some(c) = self.clip(&file) else { return };
-        let title = title.trim();
-        if title == self.title(c) {
+        if !self.set_title(&file, title) {
             return;
         }
-        let new = (!title.is_empty() && title != Self::plain_title(c)).then(|| title.to_string());
-        self.saved.change(&file, |n| n.title = new);
         self.save_library();
         self.show_header();
         self.list();

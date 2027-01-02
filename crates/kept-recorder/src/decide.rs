@@ -3,6 +3,7 @@
 use kept_core::mp4::Interrupted;
 use kept_core::tr;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 /// Looks in a row before another game takes over, about 20 seconds.
 const LOOKS_TO_SWITCH: u32 = 10;
@@ -25,6 +26,32 @@ pub fn should_switch(current: &Running, front: &Running, looks: u32) -> bool {
         // Launchers often stay open next to the game they started.
         (Some(c), Some(f)) if front.game == current.game => f > c,
         _ => looks >= LOOKS_TO_SWITCH,
+    }
+}
+
+/// The program in front that is no game, as far as Kept can tell. Windows lists a new game only
+/// some seconds after it starts, so Kept asks again, less and less often.
+#[derive(Debug, Default)]
+pub struct NotAGame {
+    pid: u32,
+    wait: Duration,
+    again: Option<Instant>,
+}
+
+impl NotAGame {
+    const FIRST: Duration = Duration::from_secs(2);
+    const LONGEST: Duration = Duration::from_secs(30);
+
+    /// Whether it is time to find out what this program is.
+    pub fn ask(&self, pid: u32, now: Instant) -> bool {
+        pid != self.pid || self.again.is_none_or(|a| now >= a)
+    }
+
+    pub fn set(&mut self, pid: u32, now: Instant) {
+        self.wait =
+            if pid == self.pid { (self.wait * 2).clamp(Self::FIRST, Self::LONGEST) } else { Self::FIRST };
+        self.pid = pid;
+        self.again = Some(now + self.wait);
     }
 }
 
@@ -80,6 +107,28 @@ mod tests {
         assert!(should_switch(&launcher, &game, 1));
         assert!(!should_switch(&game, &launcher, 1_000));
         assert!(!should_switch(&game, &game, 1_000));
+    }
+
+    #[test]
+    fn a_program_that_is_no_game_yet_is_asked_about_again() {
+        let (start, s) = (Instant::now(), Duration::from_secs);
+        let mut no = NotAGame::default();
+        assert!(no.ask(7, start));
+        no.set(7, start);
+        assert!(!no.ask(7, start + s(1)));
+        // Windows lists a new game some seconds after it starts.
+        assert!(no.ask(7, start + s(2)));
+        no.set(7, start + s(2));
+        assert!(!no.ask(7, start + s(5)) && no.ask(7, start + s(6)));
+        for n in 0..20 {
+            no.set(7, start + s(100 * n));
+        }
+        let last = start + s(1_900);
+        assert!(!no.ask(7, last + s(29)) && no.ask(7, last + s(30)));
+        // Another program is asked about at once.
+        assert!(no.ask(8, last));
+        no.set(8, last);
+        assert!(no.ask(8, last + s(2)));
     }
 
     #[test]

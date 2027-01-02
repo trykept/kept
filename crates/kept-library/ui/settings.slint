@@ -1,6 +1,6 @@
 // Every setting, in one place. Changes are saved at once.
-import { ComboBox, ScrollView } from "std-widgets.slint";
-import { Look, Words, Button, Switch } from "parts.slint";
+import { ComboBox, ScrollView, LineEdit } from "std-widgets.slint";
+import { Look, Words, Button, Switch, Check, GameIcon, Motion, Sparkles } from "parts.slint";
 import { Preset, PresetCard } from "presets.slint";
 
 export enum Section { hotkeys, plays, recording, quality, sound, games, storage, general, about }
@@ -8,7 +8,13 @@ export enum Section { hotkeys, plays, recording, quality, sound, games, storage,
 // A list to choose from. The window's owner knows what each place means.
 export struct Pick { labels: [string], index: int }
 export struct Key { keys: string, length: Pick }
-export struct GameRow { name: string, on: bool, length: Pick }
+// What a quality records, and about how large a clip of 30 seconds is.
+export struct QualityRow { preset: Preset, lines: int, fps: int, mb: int, mbps: int }
+// An app, and its program without ".exe".
+export struct AppRow { name: string, icon: image, program: string }
+// What an app is chosen for.
+export enum AppsFor { voice, never, game }
+export struct GameRow { name: string, icon: image, on: bool, length: Pick }
 
 // What Kept saves by itself in Rocket League.
 export enum Play { goals, assists, saves, demolitions }
@@ -29,10 +35,16 @@ export global Config {
     in property <string> desktop-key;
     in property <string> screenshot-key;
     in property <Pick> after;
-    in property <bool> record: true;
     in property <bool> desktop;
-    in property <[string]> extra-games;
+    in property <[AppRow]> extra-games;
+    // The apps on this PC that fit what was written.
+    in property <[AppRow]> found;
+    in property <bool> finding;
+    in property <AppsFor> choosing;
     in property <Preset> preset: Preset.sweet-spot;
+    // The best one for this PC.
+    in property <Preset> recommended: Preset.sweet-spot;
+    in property <[QualityRow]> qualities;
     in property <Pick> height;
     in property <Pick> fps;
     in property <Pick> bitrate;
@@ -40,8 +52,9 @@ export global Config {
     in property <Pick> microphone;
     in property <bool> mono;
     in property <bool> isolate-voice;
-    in property <[string]> voice-apps;
-    in property <[string]> never-record;
+    in property <[AppRow]> voice-apps;
+    in property <[AppRow]> never-record;
+    in property <image> rocket-icon;
     in property <bool> auto-rocket;
     in property <bool> auto-goals;
     in property <bool> auto-assists;
@@ -74,10 +87,7 @@ export global Config {
     callback add-hotkey();
     callback remove-hotkey(int);
     callback set-after(int);
-    callback set-record(bool);
     callback set-desktop(bool);
-    callback add-game();
-    callback remove-game(int);
     callback set-preset(Preset);
     callback set-height(int);
     callback set-fps(int);
@@ -86,10 +96,14 @@ export global Config {
     callback set-microphone(int);
     callback set-mono(bool);
     callback set-isolate-voice(bool);
-    callback add-voice();
-    callback remove-voice(int);
-    callback add-never();
-    callback remove-never(int);
+    // Whether a name has these words in it.
+    pure callback fits(string, string) -> bool;
+    callback choose-app(AppsFor);
+    callback find-app(string);
+    callback add-app(AppsFor, string);
+    callback remove-app(AppsFor, string);
+    // With the files of the PC.
+    callback browse-app(AppsFor);
     callback ask-auto-rocket();
     // Also answers the question.
     callback set-auto-rocket(bool);
@@ -111,6 +125,10 @@ component Group inherits Rectangle {
     in property <string> about;
     background: Look.card;
     border-radius: Look.corner;
+    property <float> in;
+    animate in { duration: Motion.slow; easing: ease-out-quart; }
+    init => { self.in = 1; }
+    opacity: self.in;
     VerticalLayout {
         padding: 20px;
         padding-top: 16px;
@@ -135,10 +153,12 @@ component SideItem {
     accessible-action-default => { root.clicked(); }
     Rectangle {
         border-radius: 6px;
-        background: root.chosen ? Look.raised : touch.has-hover ? #222228 : transparent;
+        background: !root.chosen && touch.has-hover ? #222228 : transparent;
+        animate background { duration: Motion.quick; }
     }
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 12px + (touch.has-hover || root.chosen ? 4px : 0px);
+        animate padding-left { duration: Motion.usual; easing: ease-out-quart; }
         padding-right: 12px;
         Words { text: root.text; vertical-alignment: center; horizontal-stretch: 1; font-weight: root.chosen ? 600 : 400; }
     }
@@ -230,68 +250,167 @@ component KeyRow inherits Row {
     }
 }
 
-component Names {
-    in property <[string]> names;
+// Apps with their pictures, and a button for choosing more.
+component Apps {
+    in property <[AppRow]> apps;
+    in property <AppsFor> for;
     in property <string> add;
-    callback added;
-    callback removed(int);
     VerticalLayout {
         spacing: 6px;
-        for n[i] in root.names: Rectangle {
-            height: 36px;
+        for a in root.apps: Rectangle {
+            height: 46px;
             border-radius: 6px;
             background: Look.raised;
             HorizontalLayout {
                 padding-left: 12px;
-                padding-right: 4px;
-                Words { text: n; vertical-alignment: center; horizontal-stretch: 1; }
+                padding-right: 6px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; GameIcon { icon: a.icon; size: 26px; } }
+                Words { text: a.name; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
                 VerticalLayout {
                     alignment: center;
-                    Button { height: 28px; icon: @image-url("icons/close.svg"); label: @tr("Remove {}", n); clicked => { root.removed(i); } }
+                    Button { height: 30px; icon: @image-url("icons/close.svg"); label: @tr("Remove {}", a.name); clicked => { Config.remove-app(root.for, a.program); } }
                 }
             }
         }
         HorizontalLayout {
             alignment: start;
-            Button { icon: @image-url("icons/plus.svg"); text: root.add; clicked => { root.added(); } }
+            Button { icon: @image-url("icons/plus.svg"); text: root.add; clicked => { Config.choose-app(root.for); } }
         }
     }
 }
 
 component Heading inherits Words { color: Look.quiet; font-size: 12px; font-weight: 700; height: 34px; vertical-alignment: bottom; }
 
-component PlayRow inherits Row {
+component PlayCheck inherits Check {
     in property <Play> play;
-    in property <bool> on;
-    Switch { on: root.on; label: root.title; toggled => { Config.set-auto-play(root.play, !root.on); } }
+    toggled => { Config.set-auto-play(root.play, !root.on); }
 }
 
 // What to save in Rocket League.
 export component RocketPlays inherits VerticalLayout {
-    spacing: 14px;
-    PlayRow { play: Play.goals; on: Config.auto-goals; title: @tr("Goals"); about: @tr("Hat tricks and overtime goals say so on the clip."); }
-    PlayRow { play: Play.saves; on: Config.auto-saves; title: @tr("Saves"); }
-    PlayRow { play: Play.assists; on: Config.auto-assists; title: @tr("Assists"); }
-    PlayRow { play: Play.demolitions; on: Config.auto-demolitions; title: @tr("Demolitions"); }
+    in property <bool> enabled: true;
+    spacing: 2px;
+    PlayCheck { play: Play.goals; on: Config.auto-goals; enabled: root.enabled; text: @tr("Goals"); }
+    PlayCheck { play: Play.saves; on: Config.auto-saves; enabled: root.enabled; text: @tr("Saves"); }
+    PlayCheck { play: Play.assists; on: Config.auto-assists; enabled: root.enabled; text: @tr("Assists"); }
+    PlayCheck { play: Play.demolitions; on: Config.auto-demolitions; enabled: root.enabled; text: @tr("Demolitions"); }
+}
+
+// A game with its picture, what to save in it and whether to.
+component GamePlays {
+    in property <string> name;
+    in property <image> picture;
+    in property <image> icon;
+    in property <bool> on;
+    callback toggled;
+    HorizontalLayout {
+        spacing: 18px;
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 84px;
+                height: 120px;
+                clip: true;
+                border-radius: 7px;
+                Image { width: 100%; height: 100%; source: root.picture; opacity: root.on ? 1 : 0.55; animate opacity { duration: Motion.slow; } }
+                // Flies into the net when the clips are turned on.
+                Image {
+                    property <float> flown: root.on ? 1 : 0;
+                    animate flown { duration: Motion.slow * 1.3; easing: ease-out-quart; }
+                    source: @image-url("ghost/ball.svg");
+                    width: 24px - 6px * self.flown;
+                    height: self.width;
+                    x: 8px + 44px * self.flown;
+                    y: 92px - 59px * self.flown - 26px * sin(self.flown * 180deg);
+                }
+                if root.on: Sparkles { x: 40px; y: 22px; width: 42px; height: 42px; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                GameIcon { icon: root.icon; size: 26px; }
+                Words { text: root.name; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+            }
+            @children
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 12px;
+                Words { text: root.on ? @tr("On") : @tr("Off"); color: Look.quiet; font-size: 13px; vertical-alignment: center; }
+                Switch { on: root.on; label: root.name; toggled => { root.toggled(); } }
+            }
+        }
+    }
 }
 
 component PlaysPage inherits VerticalLayout {
-    spacing: 16px;
-    Words { text: @tr("Kept saves your best plays by itself, with the reason on each clip. You don't press anything."); color: Look.quiet; wrap: word-wrap; }
-    // One of these for every game.
-    Group {
-        Row {
-            title: "Rocket League";
-            about: Config.auto-rocket ? @tr("If the game is open, close it and open it again.") : @tr("Goals, saves, assists and demolitions.");
-            Switch {
-                on: Config.auto-rocket;
-                label: "Rocket League";
-                // Kept asks before it changes a game's file.
-                toggled => { if (Config.auto-rocket) { Config.set-auto-rocket(false); } else { Config.ask-auto-rocket(); } }
+    property <string> wanted;
+    spacing: 24px;
+    VerticalLayout {
+        spacing: 8px;
+        padding-top: 10px;
+        HorizontalLayout {
+            alignment: center;
+            // It strikes, and a ring of light runs away from it.
+            bolt := Rectangle {
+                property <float> in;
+                animate in { duration: Motion.slow; easing: cubic-bezier(0.3, 1.6, 0.5, 1); }
+                property <float> ring;
+                animate ring { duration: Motion.slow * 1.5; delay: Motion.quick; easing: ease-out-quart; }
+                init => { self.in = 1; self.ring = 1; }
+                width: 60px;
+                height: 60px;
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 30px + 90px * bolt.ring;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    border-width: 2px;
+                    border-color: Look.accent;
+                    opacity: 1 - bolt.ring;
+                }
+                Image { y: (bolt.in - 1) * 46px; width: 60px; height: 60px; opacity: min(1, bolt.in); source: @image-url("icons/bolt.svg"); colorize: Look.accent; }
             }
         }
-        if Config.auto-rocket: Rectangle { height: 1px; background: Look.line; }
-        if Config.auto-rocket: RocketPlays { }
+        Words { text: @tr("Play clips"); font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+        HorizontalLayout {
+            alignment: center;
+            Words { width: min(480px, root.width); text: @tr("Kept saves your best plays by itself, with the reason on each clip. You don't press anything."); color: Look.quiet; horizontal-alignment: center; wrap: word-wrap; }
+        }
+    }
+    Group {
+        title: @tr("Games with play clips");
+        LineEdit {
+            height: 38px;
+            placeholder-text: @tr("Search for a game");
+            edited(t) => { root.wanted = t; }
+        }
+        // One of these for every game.
+        if Config.fits("Rocket League", root.wanted): GamePlays {
+            name: "Rocket League";
+            picture: @image-url("ghost/goal.svg");
+            icon: Config.rocket-icon;
+            on: Config.auto-rocket;
+            // Kept asks before it changes a game's file.
+            toggled => { if (Config.auto-rocket) { Config.set-auto-rocket(false); } else { Config.ask-auto-rocket(); } }
+            RocketPlays { enabled: Config.auto-rocket; }
+            if Config.auto-rocket: Words { text: @tr("If the game is open, close it and open it again."); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+        }
+        if !Config.fits("Rocket League", root.wanted): Words {
+            text: @tr("Kept has no play clips for “{}” yet. Your clip key works in it all the same.", root.wanted);
+            color: Look.quiet;
+            wrap: word-wrap;
+        }
     }
 }
 
@@ -391,6 +510,17 @@ export component SettingsPage {
     HorizontalLayout {
         Rectangle {
             width: 230px;
+            // Slides to the page that is open.
+            Rectangle {
+                x: 20px;
+                y: Config.section == Section.hotkeys ? s-hotkeys.y : Config.section == Section.plays ? s-plays.y : Config.section == Section.recording ? s-recording.y : Config.section == Section.quality ? s-quality.y : Config.section == Section.sound ? s-sound.y : Config.section == Section.games ? s-games.y : Config.section == Section.storage ? s-storage.y : Config.section == Section.general ? s-general.y : s-about.y;
+                width: 196px;
+                height: 34px;
+                border-radius: 6px;
+                background: Look.raised;
+                animate y { duration: Motion.slow; easing: cubic-bezier(0.3, 1.25, 0.5, 1); }
+                Rectangle { x: 0; width: 3px; height: 16px; border-radius: 1.5px; background: Look.accent; }
+            }
             VerticalLayout {
                 padding: 14px;
                 padding-left: 20px;
@@ -398,25 +528,35 @@ export component SettingsPage {
                 spacing: 2px;
                 alignment: start;
                 Heading { text: "  " + @tr("Recording"); }
-                SideItem { text: @tr("Clip keys"); chosen: Config.section == Section.hotkeys; clicked => { Config.section = Section.hotkeys; } }
-                SideItem { text: @tr("Play clips"); chosen: Config.section == Section.plays; clicked => { Config.section = Section.plays; } }
-                SideItem { text: @tr("Recorder"); chosen: Config.section == Section.recording; clicked => { Config.section = Section.recording; } }
-                SideItem { text: @tr("Quality"); chosen: Config.section == Section.quality; clicked => { Config.section = Section.quality; } }
-                SideItem { text: @tr("Sound"); chosen: Config.section == Section.sound; clicked => { Config.section = Section.sound; } }
-                SideItem { text: @tr("Each game"); chosen: Config.section == Section.games; clicked => { Config.section = Section.games; } }
+                s-hotkeys := SideItem { text: @tr("Clip keys"); chosen: Config.section == Section.hotkeys; clicked => { Config.section = Section.hotkeys; } }
+                s-plays := SideItem { text: @tr("Play clips"); chosen: Config.section == Section.plays; clicked => { Config.section = Section.plays; } }
+                s-recording := SideItem { text: @tr("Recorder"); chosen: Config.section == Section.recording; clicked => { Config.section = Section.recording; } }
+                s-quality := SideItem { text: @tr("Quality"); chosen: Config.section == Section.quality; clicked => { Config.section = Section.quality; } }
+                s-sound := SideItem { text: @tr("Sound"); chosen: Config.section == Section.sound; clicked => { Config.section = Section.sound; } }
+                s-games := SideItem { text: @tr("Game settings"); chosen: Config.section == Section.games; clicked => { Config.section = Section.games; } }
                 Heading { text: "  " + @tr("Storage"); }
-                SideItem { text: @tr("Clips folder"); chosen: Config.section == Section.storage; clicked => { Config.section = Section.storage; } }
+                s-storage := SideItem { text: @tr("Clips folder"); chosen: Config.section == Section.storage; clicked => { Config.section = Section.storage; } }
                 Heading { text: "  " + @tr("App"); }
-                SideItem { text: @tr("General"); chosen: Config.section == Section.general; clicked => { Config.section = Section.general; } }
-                SideItem { text: @tr("About Kept"); chosen: Config.section == Section.about; clicked => { Config.section = Section.about; } }
+                s-general := SideItem { text: @tr("General"); chosen: Config.section == Section.general; clicked => { Config.section = Section.general; } }
+                s-about := SideItem { text: @tr("About Kept"); chosen: Config.section == Section.about; clicked => { Config.section = Section.about; } }
             }
         }
         scroll := ScrollView {
             horizontal-stretch: 1;
             content-width: self.width;
             content-height: max(self.height, column.preferred-height);
+            // Goes down to what a custom quality adds to the page.
+            property <bool> follow;
+            changed content-height => { if (self.follow) { self.follow = false; self.content-y = min(0px, self.height - self.content-height); } }
             property <length> side: max(24px, (self.width - 760px) / 2);
+            // Every page comes up from a little below.
+            property <Section> section: Config.section;
+            property <bool> low: true;
+            changed section => { self.low = true; self.content-y = 0; }
+            Timer { interval: 1ms; running: scroll.low; triggered => { scroll.low = false; } }
             column := VerticalLayout {
+                y: scroll.low ? 26px : 0px;
+                animate y { duration: scroll.low ? 0ms : Motion.slow; easing: ease-out-quart; }
                 width: scroll.width;
                 padding-left: scroll.side;
                 padding-right: scroll.side;
@@ -424,10 +564,10 @@ export component SettingsPage {
                 padding-bottom: 26px;
                 spacing: 16px;
                 alignment: start;
-                Words {
+                if Config.section != Section.plays: Words {
                     font-size: 20px;
                     font-weight: 700;
-                    text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.plays ? @tr("Play clips") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Each game") : Config.section == Section.storage ? @tr("Clips folder") : Config.section == Section.about ? @tr("About Kept") : @tr("General");
+                    text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Game settings") : Config.section == Section.storage ? @tr("Clips folder") : Config.section == Section.about ? @tr("About Kept") : @tr("General");
                 }
                 if Config.broken: Group {
                     Row {
@@ -469,11 +609,7 @@ export component SettingsPage {
                 }
                 if Config.section == Section.plays: PlaysPage { }
                 if Config.section == Section.recording: Group {
-                    Row {
-                        title: @tr("Record games");
-                        about: @tr("Kept holds the last moments of your game, and saves them when you press the key or something good happens.");
-                        Switch { on: Config.record; label: @tr("Record games"); toggled => { Config.set-record(!Config.record); } }
-                    }
+                    Words { text: @tr("Kept starts by itself when you open a game, and stops when you close it. While it waits for one, it records nothing."); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
                     Rectangle { height: 1px; background: Look.line; }
                     Row {
                         title: @tr("Record the screen when there is no game");
@@ -497,20 +633,22 @@ export component SettingsPage {
                 if Config.section == Section.recording: Group {
                     title: @tr("Games Kept does not find");
                     about: @tr("Games from Steam and other stores are found by themselves. Add any other here.");
-                    Names { names: Config.extra-games; add: @tr("Add a game"); added => { Config.add-game(); } removed(i) => { Config.remove-game(i); } }
+                    Apps { apps: Config.extra-games; for: AppsFor.game; add: @tr("Add a game"); }
                 }
                 if Config.section == Section.quality: Group {
                     title: @tr("Recording quality");
                     about: @tr("For new clips. Every choice plays on any phone, computer or website.");
-                    for p in [Preset.featherweight, Preset.sweet-spot, Preset.showpiece, Preset.no-limits]: PresetCard {
-                        preset: p;
-                        chosen: Config.preset == p;
-                        clicked => { Config.set-preset(p); }
+                    for q in Config.qualities: PresetCard {
+                        preset: q.preset;
+                        size: q.mb;
+                        details: q.lines + "p · " + q.fps + " fps · " + (q.preset == Preset.custom ? q.mbps + " Mbps" : @tr("about {} Mbps", q.mbps)) + " · H.264 · MP4";
+                        recommended: Config.recommended == q.preset;
+                        chosen: Config.preset == q.preset;
+                        clicked => { scroll.follow = q.preset == Preset.custom && Config.preset != q.preset; Config.set-preset(q.preset); }
                     }
                 }
-                if Config.section == Section.quality: Group {
-                    title: @tr("By hand");
-                    about: @tr("You can leave these as they are.");
+                if Config.section == Section.quality && Config.preset == Preset.custom: Group {
+                    title: @tr("Custom");
                     Row {
                         title: @tr("Picture size");
                         about: @tr("Smaller games and screens keep their own size.");
@@ -522,7 +660,6 @@ export component SettingsPage {
                     }
                     Row {
                         title: @tr("Fixed bitrate");
-                        about: @tr("Replaces the four choices above. Choose one of them to go back.");
                         Choose { pick: Config.bitrate; label: @tr("Fixed bitrate"); chosen(n) => { Config.set-bitrate(n); } }
                     }
                 }
@@ -550,26 +687,32 @@ export component SettingsPage {
                 if Config.section == Section.sound: Group {
                     title: @tr("Voice chat apps");
                     about: @tr("Heard in new clips together with the game. Other apps are recorded too, but start turned off.");
-                    Names { names: Config.voice-apps; add: @tr("Add an app"); added => { Config.add-voice(); } removed(i) => { Config.remove-voice(i); } }
+                    Apps { apps: Config.voice-apps; for: AppsFor.voice; add: @tr("Add an app"); }
                 }
                 if Config.section == Section.sound: Group {
                     title: @tr("Apps that are never recorded");
                     about: @tr("Their sound never reaches a clip, not even on a track of its own.");
-                    Names { names: Config.never-record; add: @tr("Add an app"); added => { Config.add-never(); } removed(i) => { Config.remove-never(i); } }
+                    Apps { apps: Config.never-record; for: AppsFor.never; add: @tr("Add an app"); }
                 }
                 if Config.section == Section.games: Group {
-                    title: @tr("Each game");
-                    about: @tr("Games appear here once they have a clip. The length is for your first key.");
+                    title: @tr("Different settings for one game");
+                    about: @tr("Every game is recorded with your usual settings. Here you can give one of them longer or shorter clips, or tell Kept not to record it.");
                     for g in Config.games: HorizontalLayout {
                         spacing: 14px;
-                        Words { text: g.name; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; GameIcon { icon: g.icon; size: 30px; } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Words { text: g.name; font-weight: 600; }
+                            Words { text: g.on ? @tr("{} keeps {}", Config.hotkeys[0].keys, g.length.labels[g.length.index]) : @tr("Kept does not record this game"); color: Look.quiet; font-size: 13px; }
+                        }
                         Choose { pick: g.length; label: @tr("Clip length"); enabled: g.on; chosen(n) => { Config.set-game-length(g.name, n); } }
                         VerticalLayout {
                             alignment: center;
                             Switch { on: g.on; label: @tr("Record {}", g.name); toggled => { Config.set-game(g.name, !g.on); } }
                         }
                     }
-                    if Config.games.length == 0: Words { text: @tr("No clips yet"); color: Look.quiet; }
+                    if Config.games.length == 0: Words { text: @tr("Your games appear here once they have a clip."); color: Look.quiet; }
                 }
                 if Config.section == Section.storage: Group {
                     Row {

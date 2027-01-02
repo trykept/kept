@@ -4,7 +4,7 @@ use crate::picture::{about, bytes, keep_drawing, language};
 use crate::scene::{Mood, Scene};
 use crate::{Advice, Part, SetupWindow, Voice};
 use kept_core::advice::{clip_megabytes, isolate_voice, recommend, Pc, Reason, GB};
-use kept_core::settings::{DiscordStatus, Quality, Settings};
+use kept_core::settings::{DiscordStatus, Quality, Settings, VideoSettings};
 use kept_core::texts::{chosen, in_all, LANGUAGES};
 use kept_core::tr;
 use kept_platform::{keys, pc, shell};
@@ -129,11 +129,14 @@ impl State {
         let mut s = self.settings.clone();
         // A quality set by hand has no place on the list, and stays unless another is chosen.
         if let Some(q) = usize::try_from(w.get_quality()).ok().and_then(|n| QUALITIES.get(n)) {
-            s.video.quality = *q;
+            // Leaves behind the size and speed of a custom quality.
+            let height = if s.video.quality == Quality::Custom { 1080 } else { s.video.height };
+            s.video = VideoSettings { quality: *q, height, fps: 60, ..s.video };
         }
         s.language = chosen().code.into();
         s.audio.isolate_voice = w.get_isolate();
-        s.start_with_system = w.get_start();
+        // Settings is the place to turn it off, and that stays when Kept is installed again.
+        s.start_with_system |= !self.had;
         s.discord = DISCORD[w.get_discord().clamp(0, 2) as usize];
         s
     }
@@ -265,7 +268,6 @@ pub fn run(places: Places, package: Package) -> Result<(), Box<dyn std::error::E
     if had {
         w.set_quality(QUALITIES.iter().position(|q| *q == settings.video.quality).map_or(-1, |n| n as i32));
         w.set_isolate(settings.audio.isolate_voice);
-        w.set_start(settings.start_with_system);
         w.set_discord(DISCORD.iter().position(|d| *d == settings.discord).unwrap_or(0) as i32);
     }
     let state = Rc::new(RefCell::new(State { settings, had, pc: None, looking: false }));

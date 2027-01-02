@@ -14,7 +14,6 @@ pub mod app;
 #[cfg(windows)]
 pub mod hotkeys;
 #[cfg(windows)]
-mod libraries;
 #[cfg(windows)]
 pub mod overlay;
 #[cfg(windows)]

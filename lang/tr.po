@@ -248,9 +248,6 @@ msgstr "Klasörü aç"
 msgid "Search"
 msgstr "Ara"
 
-msgid "{} apps"
-msgstr "{} uygulama"
-
 msgid "Copy for Discord"
 msgstr "Discord için kopyala"
 
@@ -419,9 +416,6 @@ msgstr "Kaldır: {}"
 msgid "Goals"
 msgstr "Goller"
 
-msgid "Hat tricks and overtime goals say so on the clip."
-msgstr "Hat-trick'ler ve uzatma golleri klipte belirtilir."
-
 msgid "Saves"
 msgstr "Kurtarışlar"
 
@@ -436,9 +430,6 @@ msgstr "Kept en iyi hareketlerini, nedenini her klibe yazarak kendiliğinden kay
 
 msgid "If the game is open, close it and open it again."
 msgstr "Oyun açıksa kapatıp yeniden aç."
-
-msgid "Goals, saves, assists and demolitions."
-msgstr "Goller, kurtarışlar, asistler ve imhalar."
 
 msgid "See it"
 msgstr "Gör"
@@ -527,9 +518,6 @@ msgstr "Klip tuşları"
 msgid "Play clips"
 msgstr "Hareket klipleri"
 
-msgid "Each game"
-msgstr "Her oyun"
-
 msgid "Storage"
 msgstr "Depolama"
 
@@ -596,12 +584,6 @@ msgstr "Tuştan sonra kayda devam et"
 msgid "Adds a little of what happens next to the end of the clip."
 msgstr "Klibin sonuna, ardından olanlardan biraz ekler."
 
-msgid "Record games"
-msgstr "Oyunları kaydet"
-
-msgid "Kept holds the last moments of your game, and saves them when you press the key or something good happens."
-msgstr "Kept oyununun son anlarını aklında tutar ve tuşa bastığında ya da güzel bir şey olduğunda kaydeder."
-
 msgid "Record the screen when there is no game"
 msgstr "Oyun yokken ekranı kaydet"
 
@@ -635,12 +617,6 @@ msgstr "Kayıt kalitesi"
 msgid "For new clips. Every choice plays on any phone, computer or website."
 msgstr "Yeni klipler için. Her seçenek her telefonda, bilgisayarda ve sitede oynar."
 
-msgid "By hand"
-msgstr "Elle"
-
-msgid "You can leave these as they are."
-msgstr "Bunları olduğu gibi bırakabilirsin."
-
 msgid "Picture size"
 msgstr "Görüntü boyutu"
 
@@ -652,9 +628,6 @@ msgstr "Saniyedeki kare sayısı"
 
 msgid "Fixed bitrate"
 msgstr "Sabit bit hızı"
-
-msgid "Replaces the four choices above. Choose one of them to go back."
-msgstr "Yukarıdaki dört seçeneğin yerine geçer. Geri dönmek için birini seç."
 
 msgid "Record the microphone"
 msgstr "Mikrofonu kaydet"
@@ -685,9 +658,6 @@ msgstr "Asla kaydedilmeyen uygulamalar"
 
 msgid "Their sound never reaches a clip, not even on a track of its own."
 msgstr "Sesleri hiçbir klibe girmez, ayrı bir kanala bile."
-
-msgid "Games appear here once they have a clip. The length is for your first key."
-msgstr "Oyunlar, bir klipleri olunca burada görünür. Süre ilk tuşun içindir."
 
 msgid "Record {}"
 msgstr "Kaydet: {}"
@@ -751,12 +721,6 @@ msgstr "Oyun bekleniyor"
 
 msgid "Recording is off"
 msgstr "Kayıt kapalı"
-
-msgid "Recorder stopped"
-msgstr "Kaydedici durdu"
-
-msgid "Start it"
-msgstr "Başlat"
 
 msgid "Clip {} s"
 msgstr "Klip {} sn"
@@ -987,9 +951,6 @@ msgstr "İstediğin tuşa bas"
 
 msgid "Click the key to change it"
 msgstr "Değiştirmek için tuşa tıkla"
-
-msgid "Quietly, beside the clock"
-msgstr "Sessizce, saatin yanında"
 
 msgid "Kept is free and open source. If you like it, you can show it on your Discord profile."
 msgstr "Kept ücretsiz ve açık kaynak. Beğendiysen Discord profilinde gösterebilirsin."
@@ -1421,3 +1382,176 @@ msgstr "{} Kept'te zaten başka bir iş yapıyor."
 
 msgid "Choose your language"
 msgstr "Dilini seç"
+
+msgid "On"
+msgstr "Açık"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "Games with play clips"
+msgstr "Hareket klibi olan oyunlar"
+
+msgid "about {} Mbps"
+msgstr "yaklaşık {} Mbps"
+
+msgid "You choose the size, the speed and the bitrate"
+msgstr "Boyutu, kare hızını ve bit hızını sen seçersin"
+
+msgid "Game settings"
+msgstr "Oyun ayarları"
+
+msgid "Kept starts by itself when you open a game, and stops when you close it. While it waits for one, it records nothing."
+msgstr "Kept bir oyun açtığında kendiliğinden başlar, kapattığında durur. Beklerken hiçbir şey kaydetmez."
+
+msgid "Different settings for one game"
+msgstr "Bir oyun için farklı ayarlar"
+
+msgid "Every game is recorded with your usual settings. Here you can give one of them longer or shorter clips, or tell Kept not to record it."
+msgstr "Bütün oyunlar her zamanki ayarlarınla kaydedilir. Burada birinin kliplerini uzatıp kısaltabilir ya da Kept'e onu kaydetmemesini söyleyebilirsin."
+
+msgid "{} keeps {}"
+msgstr "{} ile {} saklanır"
+
+msgid "Kept does not record this game"
+msgstr "Kept bu oyunu kaydetmiyor"
+
+msgid "Your games appear here once they have a clip."
+msgstr "Oyunların bir klibi olunca burada görünür."
+
+msgid "Looking for your apps…"
+msgstr "Uygulamaların aranıyor…"
+
+msgid "No app matches"
+msgstr "Eşleşen uygulama yok"
+
+msgid "Look for it by hand"
+msgstr "Elle ara"
+
+# Links, TikTok and the search for games
+
+msgid "Another one (ShareX file)"
+msgstr "Başka biri (ShareX dosyası)"
+
+msgid "Any place that gives you a file for ShareX (.sxcu)."
+msgstr "Sana ShareX için dosya (.sxcu) veren herhangi bir hizmet."
+
+msgid "Choose the file"
+msgstr "Dosyayı seç"
+
+msgid "Copy link"
+msgstr "Bağlantıyı kopyala"
+
+msgid "Drag this to the page"
+msgstr "Bunu sayfaya sürükle"
+
+msgid "For anywhere"
+msgstr "Her yer için"
+
+msgid "Forget my key"
+msgstr "Anahtarımı unut"
+
+msgid "Forget this place"
+msgstr "Bu hizmeti unut"
+
+msgid "Cropped"
+msgstr "Kırpılmış"
+
+msgid "Getting ready"
+msgstr "Kaydedici hazırlanıyor"
+
+msgid "I have Premium (100 MB)"
+msgstr "Premium üyeyim (100 MB)"
+
+msgid "It also suits Shorts and Reels."
+msgstr "Shorts ve Reels için de uygun."
+
+msgid "Its address is not a safe one (https)."
+msgstr "Adresi güvenli değil (https)."
+
+msgid "Kept cannot record now"
+msgstr "Kept şu anda kayıt yapamıyor"
+
+msgid "Kept cannot send files the way this one asks for."
+msgstr "Kept dosyaları bu hizmetin istediği şekilde gönderemiyor."
+
+msgid "Kept has no play clips for “{}” yet. Your clip key works in it all the same."
+msgstr "Kept'te “{}” için henüz hareket klipleri yok. Klip tuşun orada yine de çalışır."
+
+msgid "Link"
+msgstr "Bağlantı"
+
+msgid "Link copied. Paste it wherever you want."
+msgstr "Bağlantı kopyalandı. İstediğin yere yapıştır."
+
+msgid "No account needed. Your clip is deleted after 3 days."
+msgstr "Hesap gerekmez. Klibin 3 gün sonra silinir."
+
+msgid "No account needed. Your clip stays unless nobody opens it for two years."
+msgstr "Hesap gerekmez. İki yıl boyunca kimse açmazsa klibin silinir."
+
+msgid "Open it"
+msgstr "Bağlantıyı aç"
+
+msgid "Open {}"
+msgstr "Aç: {}"
+
+msgid "Preparing the clip"
+msgstr "Klip hazırlanıyor"
+
+msgid "Save key"
+msgstr "Anahtarı kaydet"
+
+msgid "Search for a game"
+msgstr "Oyun ara"
+
+msgid "The clip goes to {}, which is not part of Kept. Anyone with the link can see it, and Kept cannot delete it."
+msgstr "Klip, Kept'in parçası olmayan {} hizmetine gider. Bağlantısı olan herkes görebilir ve Kept onu silemez."
+
+msgid "The clip is too big for {}."
+msgstr "Klip {} için çok büyük."
+
+msgid "The clip is too long for this place. Keep a shorter part."
+msgstr "Klip bu hizmet için çok uzun. Daha kısa bir bölüm tut."
+
+msgid "This file uses something of ShareX that Kept does not have."
+msgstr "Bu dosya ShareX'in Kept'te olmayan bir özelliğini kullanıyor."
+
+msgid "This is not a file for ShareX."
+msgstr "Bu, ShareX için bir dosya değil."
+
+msgid "Upload and copy link"
+msgstr "Yükle ve bağlantıyı kopyala"
+
+msgid "Uploading: {} %"
+msgstr "Yükleniyor: % {}"
+
+msgid "Upright"
+msgstr "Dikey"
+
+msgid "Where the clip goes"
+msgstr "Klibin gideceği yer"
+
+msgid "With background"
+msgstr "Arka planlı"
+
+msgid "Windows could not hide the key."
+msgstr "Windows anahtarı koruyamadı."
+
+msgid "With your own account there."
+msgstr "Oradaki kendi hesabınla."
+
+msgid "You drop the clip on its website. Imgur takes up to a minute."
+msgstr "Klibi sitesine bırakırsın. Imgur en fazla bir dakika kabul eder."
+
+msgid "You find it in your account there. It stays on this PC, and only your Windows account can read it."
+msgstr "Oradaki hesabında bulursun. Bu bilgisayarda kalır ve yalnızca Windows hesabın okuyabilir."
+
+msgid "Your key"
+msgstr "Anahtarın"
+
+msgid "{} answered {}."
+msgstr "{} yanıtı: {}."
+
+msgid "{} did not accept the key."
+msgstr "{} anahtarı kabul etmedi."

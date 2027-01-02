@@ -27,6 +27,34 @@ pub fn copy_file(file: &Path) -> Result<(), PlatformError> {
     }
 }
 
+/// Puts words on the clipboard. They stay there after Kept closes.
+pub fn copy_text(text: &str) -> Result<(), PlatformError> {
+    use windows::Win32::Foundation::{GlobalFree, HANDLE};
+    use windows::Win32::System::DataExchange::*;
+    use windows::Win32::System::Memory::*;
+    let words: Vec<u16> = text.encode_utf16().chain([0]).collect();
+    unsafe {
+        let place = GlobalAlloc(GMEM_MOVEABLE, words.len() * 2)?;
+        let to = GlobalLock(place);
+        if !to.is_null() {
+            std::ptr::copy_nonoverlapping(words.as_ptr(), to.cast(), words.len());
+            let _ = GlobalUnlock(place);
+        }
+        let put = || {
+            OpenClipboard(None)?;
+            let done = EmptyClipboard()
+                .and_then(|()| SetClipboardData(CF_UNICODETEXT.0.into(), Some(HANDLE(place.0))));
+            let _ = CloseClipboard();
+            done.map(drop)
+        };
+        // Once it is there, the clipboard owns it.
+        put().inspect_err(|_| {
+            let _ = GlobalFree(Some(place));
+        })?;
+        Ok(())
+    }
+}
+
 /// Lets the user drag a file to another program, and returns once it is dropped. True when a
 /// program took it. Needs the window's thread, with the mouse button down.
 pub fn drag_file(file: &Path) -> Result<bool, PlatformError> {
