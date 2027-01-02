@@ -1,6 +1,7 @@
 //! The list of clips, and what the user added to them.
 
 use crate::choices::{Saved, Sound};
+use kept_core::highlights::Highlight;
 use kept_core::{mp4, Micros, SourceKind};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -89,6 +90,8 @@ pub struct Clip {
     pub apps: usize,
     /// The game's program, such as "game.exe".
     pub program: Option<String>,
+    /// Why Kept saved it by itself.
+    pub highlight: Option<Highlight>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -148,7 +151,7 @@ pub fn used(dir: &Path, clips: &[Clip], longest: Micros) -> Used {
     };
     let mut u = Used { pictures: folder("Screenshots"), exports: folder("Exports"), ..Default::default() };
     for c in clips {
-        if c.length > longest { &mut u.long } else { &mut u.clips }.add(c.size);
+        if c.length > longest && c.highlight.is_none() { &mut u.long } else { &mut u.clips }.add(c.size);
     }
     u
 }
@@ -199,6 +202,7 @@ pub fn clips(dir: &Path, known: &[Clip]) -> Vec<Clip> {
             let (game, time) = parse_name(&file);
             Some(Clip {
                 length: mp4::read_length(&path).unwrap_or(0),
+                highlight: mp4::read_highlight(&path).unwrap_or(None),
                 apps: sources
                     .iter()
                     .filter(|s| !matches!(s.kind, SourceKind::Mix | SourceKind::Microphone))
@@ -274,6 +278,7 @@ mod tests {
             length,
             apps: 1,
             program: None,
+            highlight: None,
         }
     }
 
@@ -298,7 +303,10 @@ mod tests {
             std::fs::write(d.path().join(f), vec![0; n]).unwrap();
         }
         std::fs::create_dir(d.path().join("Exports/folder")).unwrap();
-        let u = used(d.path(), &[clip("a", 100, 30), clip("b", 200, 60), clip("c", 5_000, 61)], 60);
+        let play = Highlight { play: kept_core::highlights::Play::Goal, count: 1 };
+        // Kept chose how long this one is.
+        let chosen = Clip { highlight: Some(play), ..clip("b", 200, 90) };
+        let u = used(d.path(), &[clip("a", 100, 30), chosen, clip("c", 5_000, 61)], 60);
         let of = |s: Space| (s.count, s.size);
         assert_eq!(
             [of(u.clips), of(u.long), of(u.pictures), of(u.exports)],

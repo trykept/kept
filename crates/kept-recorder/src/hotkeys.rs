@@ -21,12 +21,8 @@ impl Hotkeys {
         for (n, text) in keys.iter().enumerate().filter(|(_, k)| !k.trim().is_empty()) {
             let result = parse(text).and_then(|(modifiers, key)| {
                 let modifiers = HOT_KEY_MODIFIERS(modifiers) | MOD_NOREPEAT;
-                unsafe { RegisterHotKey(Some(all.window), n as i32, modifiers, key) }.map_err(|_| {
-                    tr!(
-                        "Another program already uses the hotkey \"{text}\".",
-                        "Otro programa ya usa el atajo \"{text}\"."
-                    )
-                })
+                unsafe { RegisterHotKey(Some(all.window), n as i32, modifiers, key) }
+                    .map_err(|_| tr!("Another program already uses the hotkey \"{}\".", text))
             });
             match result {
                 Ok(()) => all.active.push(n),

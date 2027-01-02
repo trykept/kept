@@ -27,10 +27,7 @@ impl Saver {
             for job in rx {
                 let result = match write(&dir, &job) {
                     Ok(path) => SaveResult::Saved(path),
-                    Err(e) => SaveResult::Failed(tr!(
-                        "The clip could not be saved: {e}",
-                        "No se pudo guardar el clip: {e}"
-                    )),
+                    Err(e) => SaveResult::Failed(tr!("The clip could not be saved: {}", e)),
                 };
                 let _ = job.reply.send(result);
             }

@@ -101,6 +101,8 @@ pub struct AudioSettings {
     pub microphone: Option<String>,
     pub record_microphone: bool,
     pub mic_mono: bool,
+    /// Takes noise out of the microphone's sound.
+    pub isolate_voice: bool,
     /// Programs whose sound is never recorded.
     pub never_record: Vec<String>,
     /// Programs treated as voice chat.
@@ -114,6 +116,7 @@ impl Default for AudioSettings {
             microphone: None,
             record_microphone: true,
             mic_mono: true,
+            isolate_voice: true,
             never_record: vec![],
             voice_apps: voice.map(String::from).to_vec(),
         }
@@ -132,15 +135,45 @@ pub struct GameOverride {
     pub video: Option<VideoSettings>,
 }
 
-/// The language of everything the user reads.
+/// Which plays in Rocket League are saved by themselves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RocketLeaguePlays {
+    pub on: bool,
+    /// The user was asked, and said yes or no.
+    pub asked: bool,
+    pub goals: bool,
+    pub assists: bool,
+    pub saves: bool,
+    pub demolitions: bool,
+}
+
+impl Default for RocketLeaguePlays {
+    fn default() -> Self {
+        Self { on: false, asked: false, goals: true, assists: true, saves: true, demolitions: false }
+    }
+}
+
+/// Clips of what happens in a game, saved without pressing a key.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Plays {
+    pub rocket_league: RocketLeaguePlays,
+}
+
+/// Everything the user reads is in the same language as the system.
+pub const AUTO: &str = "auto";
+
+/// When the user's Discord profile shows Kept.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Language {
-    /// The same as the system.
+pub enum DiscordStatus {
     #[default]
-    Auto,
-    En,
-    Es,
+    Off,
+    /// Only while a game is being played.
+    Playing,
+    /// Whenever Kept runs, with what the user does in it.
+    Always,
 }
 
 // Simple values come before tables, as TOML requires.
@@ -148,17 +181,26 @@ pub enum Language {
 #[serde(default)]
 pub struct Settings {
     pub clip_dir: PathBuf,
-    pub language: Language,
+    /// A code of `texts::LANGUAGES`, or `AUTO`.
+    pub language: String,
     pub mode: CaptureMode,
     pub after_hotkey_seconds: u32,
     pub record_desktop: bool,
     pub start_with_system: bool,
+    /// Short messages over the game.
+    pub messages: bool,
+    /// Sounds for the same things.
+    pub sounds: bool,
+    pub discord: DiscordStatus,
+    /// Gets newer versions by itself.
+    pub update: bool,
     /// Extra programs to treat as games: a file name or a full path.
     pub extra_games: Vec<String>,
     pub hotkeys: Vec<Hotkey>,
     pub keys: Keys,
     pub video: VideoSettings,
     pub audio: AudioSettings,
+    pub plays: Plays,
     /// Keyed by the game's folder name in lower case.
     pub games: BTreeMap<String, GameOverride>,
 }
@@ -167,16 +209,21 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             clip_dir: PathBuf::new(),
-            language: Language::Auto,
+            language: AUTO.into(),
             mode: CaptureMode::Manual,
             after_hotkey_seconds: 0,
             record_desktop: false,
             start_with_system: false,
+            messages: true,
+            sounds: true,
+            discord: DiscordStatus::Off,
+            update: true,
             extra_games: vec![],
             hotkeys: vec![Hotkey { keys: "F8".into(), seconds: 30 }],
             keys: Keys::default(),
             video: VideoSettings::default(),
             audio: AudioSettings::default(),
+            plays: Plays::default(),
             games: BTreeMap::new(),
         }
     }
@@ -184,9 +231,9 @@ impl Default for Settings {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
-    #[error("{}", tr!("the settings file has a mistake: {}", "el archivo de ajustes tiene un error: {}", .0))]
+    #[error("{}", tr!("the settings file has a mistake: {}", .0))]
     Invalid(String),
-    #[error("{}", tr!("the settings file cannot be read: {}", "no se puede leer el archivo de ajustes: {}", .0))]
+    #[error("{}", tr!("the settings file cannot be read: {}", .0))]
     Io(#[from] io::Error),
 }
 
@@ -209,46 +256,28 @@ impl Settings {
         let mut fix = |what: String, v: &mut u32, min: u32, max: u32| {
             let ok = (*v).clamp(min, max);
             if ok != *v {
-                warnings.push(tr!(
-                    "{what} was {v}, which is out of range. Using {ok}.",
-                    "{what}: {v} está fuera de los límites. Se usa {ok}."
-                ));
+                warnings.push(tr!("{} was {}, which is out of range. Using {}.", what, v, ok));
                 *v = ok;
             }
         };
         for h in &mut self.hotkeys {
-            fix(
-                tr!("Clip length for {}", "Duración del clip con {}", h.keys),
-                &mut h.seconds,
-                MIN_SECONDS,
-                MAX_SECONDS,
-            );
+            fix(tr!("Clip length for {}", h.keys), &mut h.seconds, MIN_SECONDS, MAX_SECONDS);
         }
-        fix(
-            tr!("Recording after the hotkey", "Grabación tras pulsar la tecla"),
-            &mut self.after_hotkey_seconds,
-            0,
-            30,
-        );
+        fix(tr!("Recording after the hotkey"), &mut self.after_hotkey_seconds, 0, 30);
         let mut video = |of: &str, v: &mut VideoSettings| {
-            fix(tr!("Video height{of}", "Altura del vídeo{of}"), &mut v.height, 360, 2160);
-            fix(tr!("Frame rate{of}", "Imágenes por segundo{of}"), &mut v.fps, 15, 240);
-            fix(tr!("Bitrate{of}", "Tasa de bits{of}"), &mut v.bitrate_mbps, 1, 150);
+            fix(tr!("Video height{}", of), &mut v.height, 360, 2160);
+            fix(tr!("Frame rate{}", of), &mut v.fps, 15, 240);
+            fix(tr!("Bitrate{}", of), &mut v.bitrate_mbps, 1, 150);
         };
         video("", &mut self.video);
         for (game, o) in &mut self.games {
             if let Some(v) = &mut o.video {
-                video(&tr!(" for {game}", " en {game}"), v);
+                video(&tr!(" for {}", game), v);
             }
         }
         for (game, o) in &mut self.games {
             if let Some(v) = &mut o.seconds {
-                fix(
-                    tr!("Clip length for {game}", "Duración del clip en {game}"),
-                    v,
-                    MIN_SECONDS,
-                    MAX_SECONDS,
-                );
+                fix(tr!("Clip length for {}", game), v, MIN_SECONDS, MAX_SECONDS);
             }
         }
     }
@@ -320,6 +349,7 @@ mod tests {
         let p = dir.path().join("new folder").join("settings.toml");
         let mut s = Settings { after_hotkey_seconds: 5, ..Default::default() };
         s.games.insert("dota 2".into(), GameOverride { seconds: Some(60), ..Default::default() });
+        s.plays.rocket_league.on = true;
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p).unwrap(), (s, vec![]));
     }
@@ -342,6 +372,14 @@ mod tests {
     #[test]
     fn broken_file_is_an_error_and_is_not_overwritten() {
         assert!(matches!(load_text("mode = ["), Err(SettingsError::Invalid(_))));
+    }
+
+    #[test]
+    fn nothing_is_saved_by_itself_until_the_user_says_so() {
+        let r = Settings::default().plays.rocket_league;
+        assert!(!r.on && !r.asked);
+        let (s, _) = load_text("[plays.rocket-league]\ngoals = false\n").unwrap();
+        assert!(!s.plays.rocket_league.on && !s.plays.rocket_league.goals && s.plays.rocket_league.saves);
     }
 
     #[test]

@@ -3,12 +3,21 @@ import { ComboBox, ScrollView } from "std-widgets.slint";
 import { Look, Words, Button, Switch } from "parts.slint";
 import { Preset, PresetCard } from "presets.slint";
 
-export enum Section { hotkeys, recording, quality, sound, games, storage, general }
+export enum Section { hotkeys, plays, recording, quality, sound, games, storage, general, about }
 
 // A list to choose from. The window's owner knows what each place means.
 export struct Pick { labels: [string], index: int }
 export struct Key { keys: string, length: Pick }
 export struct GameRow { name: string, on: bool, length: Pick }
+
+// What Kept saves by itself in Rocket League.
+export enum Play { goals, assists, saves, demolitions }
+
+// What is known of a newer Kept.
+export enum Newer { unknown, looking, none, found, getting, failed }
+
+// A page on the web that the window can open.
+export enum Page { website, code, problem, licenses, slint, dpdfnet, tract, icons }
 
 export global Config {
     in-out property <Section> section: Section.hotkeys;
@@ -30,13 +39,30 @@ export global Config {
     in property <bool> microphone-on;
     in property <Pick> microphone;
     in property <bool> mono;
+    in property <bool> isolate-voice;
     in property <[string]> voice-apps;
     in property <[string]> never-record;
+    in property <bool> auto-rocket;
+    in property <bool> auto-goals;
+    in property <bool> auto-assists;
+    in property <bool> auto-saves;
+    in property <bool> auto-demolitions;
     in property <[GameRow]> games;
     in property <string> folder;
     in property <string> space;
-    in property <int> language;
+    in property <Pick> language;
     in property <bool> start-with-windows;
+    in property <bool> update;
+    in property <string> version;
+    in property <Newer> newer;
+    in property <string> newer-version;
+    callback look-for-newer();
+    callback get-newer();
+    callback open-page(Page);
+    in property <bool> messages;
+    in property <bool> sounds;
+    // 0 nothing, 1 in games, 2 always.
+    in property <int> discord;
 
     callback leave();
     callback open-file();
@@ -59,16 +85,25 @@ export global Config {
     callback set-microphone-on(bool);
     callback set-microphone(int);
     callback set-mono(bool);
+    callback set-isolate-voice(bool);
     callback add-voice();
     callback remove-voice(int);
     callback add-never();
     callback remove-never(int);
+    callback ask-auto-rocket();
+    // Also answers the question.
+    callback set-auto-rocket(bool);
+    callback set-auto-play(Play, bool);
     callback set-game(string, bool);
     callback set-game-length(string, int);
     callback change-folder();
     callback open-folder();
     callback set-language(int);
     callback set-start(bool);
+    callback set-update(bool);
+    callback set-messages(bool);
+    callback set-sounds(bool);
+    callback set-discord(int);
 }
 
 component Group inherits Rectangle {
@@ -225,6 +260,126 @@ component Names {
 
 component Heading inherits Words { color: Look.quiet; font-size: 12px; font-weight: 700; height: 34px; vertical-alignment: bottom; }
 
+component PlayRow inherits Row {
+    in property <Play> play;
+    in property <bool> on;
+    Switch { on: root.on; label: root.title; toggled => { Config.set-auto-play(root.play, !root.on); } }
+}
+
+// What to save in Rocket League.
+export component RocketPlays inherits VerticalLayout {
+    spacing: 14px;
+    PlayRow { play: Play.goals; on: Config.auto-goals; title: @tr("Goals"); about: @tr("Hat tricks and overtime goals say so on the clip."); }
+    PlayRow { play: Play.saves; on: Config.auto-saves; title: @tr("Saves"); }
+    PlayRow { play: Play.assists; on: Config.auto-assists; title: @tr("Assists"); }
+    PlayRow { play: Play.demolitions; on: Config.auto-demolitions; title: @tr("Demolitions"); }
+}
+
+component PlaysPage inherits VerticalLayout {
+    spacing: 16px;
+    Words { text: @tr("Kept saves your best plays by itself, with the reason on each clip. You don't press anything."); color: Look.quiet; wrap: word-wrap; }
+    // One of these for every game.
+    Group {
+        Row {
+            title: "Rocket League";
+            about: Config.auto-rocket ? @tr("If the game is open, close it and open it again.") : @tr("Goals, saves, assists and demolitions.");
+            Switch {
+                on: Config.auto-rocket;
+                label: "Rocket League";
+                // Kept asks before it changes a game's file.
+                toggled => { if (Config.auto-rocket) { Config.set-auto-rocket(false); } else { Config.ask-auto-rocket(); } }
+            }
+        }
+        if Config.auto-rocket: Rectangle { height: 1px; background: Look.line; }
+        if Config.auto-rocket: RocketPlays { }
+    }
+}
+
+component Line inherits Rectangle { height: 1px; background: Look.line; }
+
+// What a part of Kept is made with.
+component Made {
+    in property <string> part;
+    in property <string> with;
+    HorizontalLayout {
+        spacing: 16px;
+        Words { width: 38%; text: root.part; font-weight: 600; wrap: word-wrap; }
+        Words { horizontal-stretch: 1; text: root.with; color: Look.quiet; wrap: word-wrap; }
+    }
+}
+
+component Thanks inherits Row {
+    in property <Page> page;
+    Button { text: @tr("See it"); label: @tr("See it") + ": " + root.title; clicked => { Config.open-page(root.page); } }
+}
+
+component AboutPage inherits VerticalLayout {
+    spacing: 16px;
+    Group {
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout { alignment: center; Image { source: @image-url("icons/app.svg"); width: 56px; height: 56px; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 2px;
+                Words { text: "Kept " + Config.version; font-size: 18px; font-weight: 700; }
+                Words {
+                    wrap: word-wrap;
+                    color: Config.newer == Newer.failed ? Look.danger : Look.quiet;
+                    font-size: 13px;
+                    text: Config.newer == Newer.looking ? @tr("Looking for a newer version…")
+                        : Config.newer == Newer.none ? @tr("You have the newest version.")
+                        : Config.newer == Newer.found ? @tr("Version {} is out.", Config.newer-version)
+                        : Config.newer == Newer.getting ? @tr("Getting version {}. Kept will close and open again by itself.", Config.newer-version)
+                        : Config.newer == Newer.failed ? @tr("GitHub could not be reached. Try again in a while.")
+                        : @tr("Free and open source, for everyone.");
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                if Config.newer == Newer.found || Config.newer == Newer.getting: Button { text: @tr("Update now"); main: true; enabled: Config.newer == Newer.found; clicked => { Config.get-newer(); } }
+                if Config.newer != Newer.found && Config.newer != Newer.getting: Button { text: @tr("Check for updates"); enabled: Config.newer != Newer.looking; clicked => { Config.look-for-newer(); } }
+            }
+        }
+        Line { }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Button { text: @tr("Website"); clicked => { Config.open-page(Page.website); } }
+            Button { text: @tr("Source code"); clicked => { Config.open-page(Page.code); } }
+            Button { text: @tr("Report a problem"); clicked => { Config.open-page(Page.problem); } }
+            Button { text: @tr("Licenses"); clicked => { Config.open-page(Page.licenses); } }
+        }
+    }
+    Group {
+        title: @tr("What Kept is made of");
+        about: @tr("Almost all of it is Rust, a language for fast programs that use little memory.");
+        Made { part: @tr("Recorder"); with: "Rust · Windows Graphics Capture · Media Foundation · WASAPI"; }
+        Line { }
+        Made { part: @tr("This window"); with: "Rust · Slint"; }
+        Line { }
+        Made { part: @tr("Voice isolation"); with: "Rust · tract · DPDFNet"; }
+        Line { }
+        Made { part: @tr("Installer"); with: "Rust · Slint"; }
+        Line { }
+        Made { part: @tr("Website"); with: "HTML · CSS · JavaScript"; }
+    }
+    Group {
+        title: @tr("Thank you");
+        about: @tr("Kept stands on the work of people who share theirs.");
+        Thanks { title: "Slint"; about: @tr("Draws every window of Kept."); page: Page.slint; }
+        Line { }
+        Thanks { title: "DPDFNet · Ceva"; about: @tr("The model that takes the noise out of your microphone."); page: Page.dpdfnet; }
+        Line { }
+        Thanks { title: "tract"; about: @tr("Runs that model on your PC, without the internet."); page: Page.tract; }
+        Line { }
+        Thanks { title: "Material Icons · Simple Icons"; about: @tr("Most of the icons."); page: Page.icons; }
+        Line { }
+        Words { text: @tr("And to everyone who tries Kept, reports a problem or improves a translation."); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+    }
+}
+
 export component SettingsPage {
     keys := FocusScope {
         init => { self.focus(); }
@@ -244,6 +399,7 @@ export component SettingsPage {
                 alignment: start;
                 Heading { text: "  " + @tr("Recording"); }
                 SideItem { text: @tr("Clip keys"); chosen: Config.section == Section.hotkeys; clicked => { Config.section = Section.hotkeys; } }
+                SideItem { text: @tr("Play clips"); chosen: Config.section == Section.plays; clicked => { Config.section = Section.plays; } }
                 SideItem { text: @tr("Recorder"); chosen: Config.section == Section.recording; clicked => { Config.section = Section.recording; } }
                 SideItem { text: @tr("Quality"); chosen: Config.section == Section.quality; clicked => { Config.section = Section.quality; } }
                 SideItem { text: @tr("Sound"); chosen: Config.section == Section.sound; clicked => { Config.section = Section.sound; } }
@@ -252,6 +408,7 @@ export component SettingsPage {
                 SideItem { text: @tr("Clips folder"); chosen: Config.section == Section.storage; clicked => { Config.section = Section.storage; } }
                 Heading { text: "  " + @tr("App"); }
                 SideItem { text: @tr("General"); chosen: Config.section == Section.general; clicked => { Config.section = Section.general; } }
+                SideItem { text: @tr("About Kept"); chosen: Config.section == Section.about; clicked => { Config.section = Section.about; } }
             }
         }
         scroll := ScrollView {
@@ -270,7 +427,7 @@ export component SettingsPage {
                 Words {
                     font-size: 20px;
                     font-weight: 700;
-                    text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Each game") : Config.section == Section.storage ? @tr("Clips folder") : @tr("General");
+                    text: Config.section == Section.hotkeys ? @tr("Clip keys") : Config.section == Section.plays ? @tr("Play clips") : Config.section == Section.recording ? @tr("Recorder") : Config.section == Section.quality ? @tr("Quality") : Config.section == Section.sound ? @tr("Sound") : Config.section == Section.games ? @tr("Each game") : Config.section == Section.storage ? @tr("Clips folder") : Config.section == Section.about ? @tr("About Kept") : @tr("General");
                 }
                 if Config.broken: Group {
                     Row {
@@ -310,10 +467,11 @@ export component SettingsPage {
                         Choose { pick: Config.after; label: @tr("Keep recording after the key"); chosen(n) => { Config.set-after(n); } }
                     }
                 }
+                if Config.section == Section.plays: PlaysPage { }
                 if Config.section == Section.recording: Group {
                     Row {
                         title: @tr("Record games");
-                        about: @tr("Kept holds the last moments of your game, and only keeps them when you press the key.");
+                        about: @tr("Kept holds the last moments of your game, and saves them when you press the key or something good happens.");
                         Switch { on: Config.record; label: @tr("Record games"); toggled => { Config.set-record(!Config.record); } }
                     }
                     Rectangle { height: 1px; background: Look.line; }
@@ -321,6 +479,19 @@ export component SettingsPage {
                         title: @tr("Record the screen when there is no game");
                         about: @tr("Lets the key work on the desktop too. Uses a little more of your PC all the time.");
                         Switch { on: Config.desktop; label: @tr("Record the screen when there is no game"); toggled => { Config.set-desktop(!Config.desktop); } }
+                    }
+                }
+                if Config.section == Section.recording: Group {
+                    Row {
+                        title: @tr("Messages over the game");
+                        about: @tr("A small one for each clip, screenshot and recording. They are never in your clips, and nothing is put into the game.");
+                        Switch { on: Config.messages; label: @tr("Messages over the game"); toggled => { Config.set-messages(!Config.messages); } }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Sounds");
+                        about: @tr("They also play where messages cannot be shown, such as some full screen games.");
+                        Switch { on: Config.sounds; label: @tr("Sounds"); toggled => { Config.set-sounds(!Config.sounds); } }
                     }
                 }
                 if Config.section == Section.recording: Group {
@@ -366,6 +537,11 @@ export component SettingsPage {
                         Choose { width: 300px; pick: Config.microphone; label: @tr("Microphone"); chosen(n) => { Config.set-microphone(n); } }
                     }
                     if Config.microphone-on: Row {
+                        title: @tr("Voice isolation");
+                        about: @tr("Takes the keyboard, fans and other noise out of your voice. Clips are cleaned just after they are saved, on this PC.");
+                        Switch { on: Config.isolate-voice; label: @tr("Voice isolation"); toggled => { Config.set-isolate-voice(!Config.isolate-voice); } }
+                    }
+                    if Config.microphone-on: Row {
                         title: @tr("Same voice in both ears");
                         about: @tr("Turn this off only for a stereo microphone.");
                         Switch { on: Config.mono; label: @tr("Same voice in both ears"); toggled => { Config.set-mono(!Config.mono); } }
@@ -407,14 +583,21 @@ export component SettingsPage {
                     }
                     Words { text: @tr("Clips take up {}. Clips you already have stay where they are when you change the folder.", Config.space); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
                 }
+                if Config.section == Section.about: AboutPage { }
                 if Config.section == Section.general: Group {
                     Row {
                         title: @tr("Language");
+                        Choose { width: 220px; pick: Config.language; label: @tr("Language"); chosen(i) => { Config.set-language(i); } }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Kept on your Discord profile");
+                        about: @tr("A way to support Kept. “Always” also shows what you do in Kept, such as watching a clip.");
                         HorizontalLayout {
                             spacing: 6px;
-                            Button { text: @tr("Same as Windows"); chosen: Config.language == 0; clicked => { Config.set-language(0); } }
-                            Button { text: "English"; chosen: Config.language == 1; clicked => { Config.set-language(1); } }
-                            Button { text: "Español"; chosen: Config.language == 2; clicked => { Config.set-language(2); } }
+                            Button { text: @tr("Nothing"); chosen: Config.discord == 0; clicked => { Config.set-discord(0); } }
+                            Button { text: @tr("When I play"); chosen: Config.discord == 1; clicked => { Config.set-discord(1); } }
+                            Button { text: @tr("Always"); chosen: Config.discord == 2; clicked => { Config.set-discord(2); } }
                         }
                     }
                     Rectangle { height: 1px; background: Look.line; }
@@ -422,6 +605,12 @@ export component SettingsPage {
                         title: @tr("Start with Windows");
                         about: @tr("The recorder starts quietly beside the clock.");
                         Switch { on: Config.start-with-windows; label: @tr("Start with Windows"); toggled => { Config.set-start(!Config.start-with-windows); } }
+                    }
+                    Rectangle { height: 1px; background: Look.line; }
+                    Row {
+                        title: @tr("Update by itself");
+                        about: @tr("You have version {}. Once a day Kept looks on GitHub for a newer one, and installs it when you are not playing.", Config.version);
+                        Switch { on: Config.update; label: @tr("Update by itself"); toggled => { Config.set-update(!Config.update); } }
                     }
                     Rectangle { height: 1px; background: Look.line; }
                     Row {

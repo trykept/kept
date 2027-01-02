@@ -3,6 +3,7 @@
 use super::capture::Capture;
 use super::clock::Clock;
 use super::d3d::{adapters, create_device, monitor_of};
+use super::exclusive::{copy_once, is_dark_picture, is_exclusive, is_taken};
 use crate::{CaptureTarget, PlatformError};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -27,6 +28,16 @@ unsafe fn take(target: CaptureTarget, path: &Path) -> Result<()> {
     let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     let adapter = adapters(monitor_of(target))?.into_iter().next().ok_or(E_FAIL)?;
     let (device, context) = create_device(&adapter.handle)?;
+    let copied = || {
+        let start = Instant::now();
+        copy_once(&device, target, || start.elapsed() > WAIT)
+    };
+    if is_taken() {
+        if let Some((t, size)) = copied() {
+            let (width, height, pixels) = read(&device, &context, &t, size)?;
+            return write_png(path, width, height, &pixels);
+        }
+    }
     let mut capture = Capture::start(target, &device, 60, Clock::start())?;
     let start = Instant::now();
     let picture = loop {
@@ -38,9 +49,28 @@ unsafe fn take(target: CaptureTarget, path: &Path) -> Result<()> {
         }
         std::thread::sleep(Duration::from_millis(5));
     };
+    let (mut width, mut height, mut pixels) = read(&device, &context, &picture.texture, picture.content)?;
+    if is_exclusive() && is_dark_picture(&pixels, width, height) {
+        // The game has the screen for itself, and a copy of the screen shows it.
+        // Windows cuts that copy off while the window is captured.
+        drop((picture, capture));
+        if let Some((t, size)) = copied() {
+            (width, height, pixels) = read(&device, &context, &t, size)?;
+        }
+    }
+    write_png(path, width, height, &pixels)
+}
+
+/// The width, the height, and three bytes for each pixel.
+unsafe fn read(
+    device: &ID3D11Device,
+    context: &ID3D11DeviceContext,
+    texture: &ID3D11Texture2D,
+    content: (u32, u32),
+) -> Result<(u32, u32, Vec<u8>)> {
     let mut desc = D3D11_TEXTURE2D_DESC::default();
-    picture.texture.GetDesc(&mut desc);
-    let (width, height) = (picture.content.0.min(desc.Width), picture.content.1.min(desc.Height));
+    texture.GetDesc(&mut desc);
+    let (width, height) = (content.0.min(desc.Width), content.1.min(desc.Height));
     desc.Usage = D3D11_USAGE_STAGING;
     desc.BindFlags = 0;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
@@ -48,7 +78,7 @@ unsafe fn take(target: CaptureTarget, path: &Path) -> Result<()> {
     let mut copy = None;
     device.CreateTexture2D(&desc, None, Some(&mut copy))?;
     let copy = copy.ok_or(E_FAIL)?;
-    context.CopyResource(&copy, &picture.texture);
+    context.CopyResource(&copy, texture);
     let mut map = D3D11_MAPPED_SUBRESOURCE::default();
     context.Map(&copy, 0, D3D11_MAP_READ, 0, Some(&mut map))?;
     let row = width as usize * 3;
@@ -62,7 +92,7 @@ unsafe fn take(target: CaptureTarget, path: &Path) -> Result<()> {
         }
     }
     context.Unmap(&copy, 0);
-    write_png(path, width, height, &pixels)
+    Ok((width, height, pixels))
 }
 
 /// Saves one picture of a clip as a PNG file.

@@ -9,6 +9,7 @@ pub use long::LongFile;
 pub use read::open_clip;
 
 use crate::buffer::ClipData;
+use crate::highlights::Highlight;
 use crate::types::*;
 use boxes::{make, Media, Track, VIDEO_SCALE};
 use std::collections::HashMap;
@@ -18,6 +19,8 @@ use std::path::{Path, PathBuf};
 
 /// Marks the box that lists a clip's sources.
 const SOURCES_ID: [u8; 16] = *b"kept-audio-track";
+/// Marks the box that says why Kept saved a clip by itself.
+const HIGHLIGHT_ID: [u8; 16] = *b"kept-highlight-1";
 const PARTIAL: &str = "partial";
 
 struct Layout<'a> {
@@ -103,16 +106,20 @@ fn layout<'a>(clip: &'a ClipData, silence: &'a PacketData) -> io::Result<Layout<
     let ftyp = make(b"ftyp", &[b"isom", &512u32.to_be_bytes(), b"isomiso2mp41"]);
     let list: Vec<&SourceInfo> = clip.tracks.iter().map(|t| &t.source).collect();
     let sources = make(b"uuid", &[&SOURCES_ID, &serde_json::to_vec(&list)?]);
+    let highlight = match &clip.highlight {
+        Some(h) => make(b"uuid", &[&HIGHLIGHT_ID, &serde_json::to_vec(h)?]),
+        None => vec![],
+    };
     // Offsets count from the start of the file, so the header's size must be known first.
     let large = position > u64::from(u32::MAX) - (64 << 20);
-    let fixed = ftyp.len() + sources.len() + 16;
+    let fixed = ftyp.len() + sources.len() + highlight.len() + 16;
     let base = (fixed + boxes::moov(&tracks, duration, large)?.len()) as u64;
     for t in &mut tracks {
         t.chunk_offsets.iter_mut().for_each(|o| *o += base);
     }
     let moov = boxes::moov(&tracks, duration, large)?;
     let mdat = [&1u32.to_be_bytes()[..], b"mdat", &(position + 16).to_be_bytes()].concat();
-    Ok(Layout { header: [ftyp, moov, sources, mdat].concat(), samples })
+    Ok(Layout { header: [ftyp, moov, sources, highlight, mdat].concat(), samples })
 }
 
 /// Everything that comes before the encoded data.
@@ -171,6 +178,10 @@ pub fn replace_clip(clip: &ClipData, path: &Path) -> io::Result<()> {
             return Err(io::Error::other("the new file did not read back correctly"));
         }
         drop(written);
+        // Deleted or renamed meanwhile, which must not bring it back.
+        if !path.exists() {
+            return Err(io::ErrorKind::NotFound.into());
+        }
         fs::rename(&new, path)
     };
     swap().inspect_err(|_| {
@@ -209,22 +220,33 @@ fn walk(
     Ok(at == end)
 }
 
-/// Lists the sources of a clip's audio tracks, in track order. Empty for other MP4 files.
-pub fn read_sources(path: &Path) -> io::Result<Vec<SourceInfo>> {
-    let mut found = vec![];
+/// The contents of a box that Kept wrote.
+fn read_own(path: &Path, id: [u8; 16]) -> io::Result<Option<Vec<u8>>> {
+    let mut found = None;
     walk(&mut File::open(path)?, |file, kind, size| {
         if kind != *b"uuid" || !(16..1 << 20).contains(&size) {
             return Ok(false);
         }
         let mut body = vec![0; size as usize];
         file.read_exact(&mut body)?;
-        if body[..16] != SOURCES_ID {
+        if body[..16] != id {
             return Ok(false);
         }
-        found = serde_json::from_slice(&body[16..])?;
+        found = Some(body.split_off(16));
         Ok(true)
     })?;
     Ok(found)
+}
+
+/// Lists the sources of a clip's audio tracks, in track order. Empty for other MP4 files.
+pub fn read_sources(path: &Path) -> io::Result<Vec<SourceInfo>> {
+    let found = read_own(path, SOURCES_ID)?;
+    Ok(found.map(|b| serde_json::from_slice(&b)).transpose()?.unwrap_or_default())
+}
+
+/// Why Kept saved a clip by itself. None for other clips, and for plays of a newer Kept.
+pub fn read_highlight(path: &Path) -> io::Result<Option<Highlight>> {
+    Ok(read_own(path, HIGHLIGHT_ID)?.and_then(|b| serde_json::from_slice(&b).ok()))
 }
 
 /// How long a clip is, read from its first few bytes of description. Zero when it does not say.

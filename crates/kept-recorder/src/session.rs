@@ -7,10 +7,12 @@ use crate::save::{Job, Saver};
 use crate::tracks::{NewEncoder, Tracks};
 use kept_core::buffer::{BufferConfig, ClipData, ReplayBuffer};
 use kept_core::games::GameId;
+use kept_core::highlights::{Highlight, Moment};
 use kept_core::mp4::LongFile;
 use kept_core::naming;
 use kept_core::settings::{AudioSettings, Settings, VideoSettings};
 use kept_core::tr;
+use kept_core::voice::CleanVoice;
 use kept_core::{AudioPacket, Micros, SourceId, VideoFormat};
 use kept_platform::*;
 use std::path::PathBuf;
@@ -60,20 +62,28 @@ type StartAudio = Box<
     dyn FnMut(&AudioSettings, SyncSender<AudioEvent>) -> Result<Box<dyn AudioRecorder>, PlatformError> + Send,
 >;
 
+/// Makes what takes noise out of the microphone. Called on a thread of its own, since it is slow.
+pub type NewCleaner = Arc<dyn Fn() -> Result<Box<dyn CleanVoice>, String> + Send + Sync>;
+
 /// What a session needs from the system. Tests pass in their own.
 pub struct Backends {
     pub start_video: StartVideo,
     pub start_audio: StartAudio,
     pub new_encoder: NewEncoder,
+    /// Used during long recordings, which are too long to clean afterwards.
+    pub new_cleaner: Option<NewCleaner>,
     pub now: Box<dyn Fn() -> Micros + Send>,
     /// Asked when the window closes: games may replace their window.
     pub game_is_running: Box<dyn Fn() -> bool + Send>,
     /// For file names, such as `2027-01-01 21-30-05`.
     pub local_time: Box<dyn Fn() -> String + Send>,
+    /// Seconds to hold even when no key needs them.
+    pub footage: u32,
 }
 
 enum Command {
     Save(SaveRequest, Sender<SaveResult>),
+    Keep(Moment, Sender<SaveResult>),
     NewWindow,
     StartLong(Sender<SaveResult>),
     StopLong,
@@ -123,7 +133,7 @@ impl Session {
         let after = i64::from(settings.after_hotkey_seconds);
         let worker = Worker {
             game,
-            length: (before + after) * S + SPARE,
+            length: (before + after).max(i64::from(backends.footage)) * S + SPARE,
             after: after * S,
             settings,
             buffer_dir,
@@ -149,11 +159,15 @@ impl Session {
     pub fn save(&self, r: SaveRequest) -> Receiver<SaveResult> {
         let (tx, rx) = channel();
         if self.commands.send(Command::Save(r, tx.clone())).is_err() {
-            let _ = tx.send(SaveResult::Failed(tr!(
-                "The recording has already ended.",
-                "La grabación ya ha terminado."
-            )));
+            let _ = tx.send(SaveResult::Failed(tr!("The recording has already ended.")));
         }
+        rx
+    }
+
+    /// Saves a part of the recording that Kept chose by itself.
+    pub fn keep(&self, m: Moment) -> Receiver<SaveResult> {
+        let (tx, rx) = channel();
+        let _ = self.commands.send(Command::Keep(m, tx));
         rx
     }
 
@@ -214,6 +228,7 @@ struct Pending {
     end: Micros,
     local_time: String,
     reply: Sender<SaveResult>,
+    highlight: Option<Highlight>,
 }
 
 /// A long recording that is going on.
@@ -223,6 +238,8 @@ struct Long {
     done: Sender<SaveResult>,
     /// Ends when everything up to this moment has come out of the encoders.
     ends: Option<Micros>,
+    /// The microphone's cleaner, while it is being made.
+    cleaner: Option<Receiver<Box<dyn CleanVoice>>>,
 }
 
 struct Worker {
@@ -254,6 +271,7 @@ impl Worker {
         loop {
             match commands.recv_timeout(WAKE_EVERY) {
                 Ok(Command::Save(r, reply)) => self.add_save(&r, reply),
+                Ok(Command::Keep(m, reply)) => self.add_moment(&m, reply),
                 Err(RecvTimeoutError::Timeout) => {}
                 Ok(Command::StartLong(done)) => self.start_long(done),
                 Ok(Command::StopLong) => {
@@ -285,11 +303,12 @@ impl Worker {
                     self.add_save(&r, reply);
                     self.save_all();
                 }
+                Ok(Command::Keep(m, reply)) => {
+                    self.add_moment(&m, reply);
+                    self.save_all();
+                }
                 Ok(Command::StartLong(done)) => {
-                    let _ = done.send(SaveResult::Failed(tr!(
-                        "The recording has already ended.",
-                        "La grabación ya ha terminado."
-                    )));
+                    let _ = done.send(SaveResult::Failed(tr!("The recording has already ended.")));
                 }
                 Ok(Command::NewWindow | Command::StopLong | Command::Finish) => {}
                 Ok(Command::Stop) | Err(_) => keep = false,
@@ -297,8 +316,10 @@ impl Worker {
         }
         // Includes requests sent just before the stop.
         while let Ok(c) = commands.try_recv() {
-            if let Command::Save(r, reply) = c {
-                self.add_save(&r, reply);
+            match c {
+                Command::Save(r, reply) => self.add_save(&r, reply),
+                Command::Keep(m, reply) => self.add_moment(&m, reply),
+                _ => {}
             }
         }
         self.save_all();
@@ -316,6 +337,7 @@ impl Worker {
         let rest = stop_and_drain(|| audio.stop(), rx);
         let mut packets = vec![];
         rest.into_iter().for_each(|e| self.on_audio(e, &mut packets));
+        self.tracks.stop_cleaning(&mut packets);
         self.tracks.flush((self.backends.now)(), &mut packets);
         self.keep_audio(packets);
         self.tracks.close();
@@ -353,6 +375,12 @@ impl Worker {
             }
         }
         let mut packets = vec![];
+        if let Some(c) = self.long.as_ref().and_then(|l| l.cleaner.as_ref()?.try_recv().ok()) {
+            self.tracks.start_cleaning(c);
+        }
+        if self.long.is_none() {
+            self.tracks.stop_cleaning(&mut packets);
+        }
         for _ in 0..QUEUE {
             let Ok(e) = self.audio_rx.try_recv() else { break };
             self.on_audio(e, &mut packets);
@@ -393,11 +421,7 @@ impl Worker {
                 if let [.., old, new] = &self.buffers[..] {
                     let lost = p.pts - old.video_end().unwrap_or(p.pts);
                     if new.video_end().is_none() && lost > 3 * S {
-                        self.notice(tr!(
-                            "Recording was interrupted for {} seconds.",
-                            "La grabación se interrumpió durante {} segundos.",
-                            lost / S
-                        ));
+                        self.notice(tr!("Recording was interrupted for {} seconds.", lost / S));
                     }
                 }
                 if let Some(b) = self.buffers.last_mut() {
@@ -474,10 +498,7 @@ impl Worker {
             Err(e) => {
                 self.video = None;
                 self.retry_at = Some(Instant::now() + RETRY);
-                self.set_status(SessionStatus::Problem(tr!(
-                    "The buffer folder cannot be used: {e}",
-                    "No se puede usar la carpeta temporal: {e}"
-                )));
+                self.set_status(SessionStatus::Problem(tr!("The buffer folder cannot be used: {}", e)));
             }
         }
     }
@@ -523,10 +544,7 @@ impl Worker {
     fn check_disk(&mut self, result: std::io::Result<()>) {
         if let Err(e) = result {
             if !std::mem::replace(&mut self.disk_problem, true) {
-                self.notice(tr!(
-                    "The disk cannot hold the whole buffer, so clips may be shorter: {e}",
-                    "No queda espacio suficiente en el disco, así que los clips pueden ser más cortos: {e}"
-                ));
+                self.notice(tr!("The disk cannot hold the whole buffer, so clips may be shorter: {}", e));
             }
         }
     }
@@ -538,13 +556,29 @@ impl Worker {
             end: r.pressed_at + self.after,
             local_time: (self.backends.local_time)(),
             reply,
+            highlight: None,
+        });
+    }
+
+    fn add_moment(&mut self, m: &Moment, reply: Sender<SaveResult>) {
+        self.pending.push(Pending {
+            pressed_at: m.end,
+            start: m.start,
+            end: m.end,
+            local_time: (self.backends.local_time)(),
+            reply,
+            highlight: Some(m.highlight),
         });
     }
 
     fn save(&self, mut p: Pending) {
         // When the picture ended before the key was pressed, its last moments are wanted.
         let newest = self.buffers.iter().filter_map(ReplayBuffer::video_end).max();
-        let late = newest.map_or(0, |end| (p.pressed_at - end).max(0));
+        // A moment that Kept chose stays where it is, even if the game closed during it.
+        let late = match p.highlight {
+            Some(_) => 0,
+            None => newest.map_or(0, |end| (p.pressed_at - end).max(0)),
+        };
         p.start -= late;
         p.end -= late;
         let clips = self.buffers.iter().filter_map(|b| {
@@ -554,23 +588,22 @@ impl Worker {
         let length = |c: &ClipData| c.end - c.start;
         let mut clips: Vec<_> = clips.collect();
         clips.sort_by_key(length);
-        let Some(clip) = clips.pop() else {
-            let _ = p.reply.send(SaveResult::Failed(tr!(
-                "There is no clip: nothing has been recorded yet.",
-                "No hay clip: todavía no se ha grabado nada."
-            )));
+        let Some(mut clip) = clips.pop() else {
+            let _ = p.reply.send(SaveResult::Failed(tr!("There is no clip: nothing has been recorded yet.")));
             return;
         };
         for c in &clips {
             tracing::warn!("left {} ms out of a clip: recording restarted during it", length(c) / 1_000);
         }
+        clip.highlight = p.highlight;
         let (game, local_time) = (self.game.name.clone(), p.local_time);
         self.saver.save(Job { clip, game, local_time, reply: p.reply });
     }
 
     fn start_long(&mut self, done: Sender<SaveResult>) {
         if self.long.is_none() {
-            self.long = Some(Long { file: None, done, ends: None });
+            let cleaner = self.backends.new_cleaner.clone().map(make_cleaner);
+            self.long = Some(Long { file: None, done, ends: None, cleaner });
             lock(&self.shared).long = true;
             self.start_part();
         }
@@ -604,10 +637,7 @@ impl Worker {
             // What is already on the disk is kept.
             tracing::warn!("long recording: {e}");
             self.end_long();
-            self.notice(tr!(
-                "The long recording stopped, because the disk cannot be written: {e}",
-                "La grabación larga se ha detenido, porque no se puede escribir en el disco: {e}"
-            ));
+            self.notice(tr!("The long recording stopped, because the disk cannot be written: {}", e));
         } else if l.ends.is_some_and(|t| now >= t) {
             self.end_long();
         }
@@ -618,20 +648,14 @@ impl Worker {
         if let Some(f) = l.file.take() {
             let _ = l.done.send(match f.finish() {
                 Ok(path) => SaveResult::Saved(path),
-                Err(e) => SaveResult::Failed(tr!(
-                    "The long recording could not be saved: {e}",
-                    "No se pudo guardar la grabación larga: {e}"
-                )),
+                Err(e) => SaveResult::Failed(tr!("The long recording could not be saved: {}", e)),
             });
         }
     }
 
     fn end_long(&mut self) {
         if let Some(Long { file: None, done, .. }) = &self.long {
-            let _ = done.send(SaveResult::Failed(tr!(
-                "There is no recording: no picture came.",
-                "No hay grabación: no llegó ninguna imagen."
-            )));
+            let _ = done.send(SaveResult::Failed(tr!("There is no recording: no picture came.")));
         }
         self.finish_part();
         self.long = None;
@@ -640,10 +664,7 @@ impl Worker {
 
     fn long_failed(&mut self, e: &std::io::Error) {
         if let Some(l) = self.long.take() {
-            let _ = l.done.send(SaveResult::Failed(tr!(
-                "The long recording could not start: {e}",
-                "No se pudo empezar la grabación larga: {e}"
-            )));
+            let _ = l.done.send(SaveResult::Failed(tr!("The long recording could not start: {}", e)));
         }
         lock(&self.shared).long = false;
     }
@@ -656,6 +677,15 @@ impl Worker {
         tracing::warn!("{message}");
         lock(&self.shared).notices.push(message);
     }
+}
+
+fn make_cleaner(new: NewCleaner) -> Receiver<Box<dyn CleanVoice>> {
+    let (tx, rx) = channel();
+    std::thread::spawn(move || match new() {
+        Ok(c) => drop(tx.send(c)),
+        Err(e) => tracing::warn!("the microphone is not cleaned: {e}"),
+    });
+    rx
 }
 
 /// Keeps reading while the source stops, since it may be waiting for room in a full queue.

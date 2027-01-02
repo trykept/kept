@@ -4,6 +4,7 @@ use super::away;
 use super::capture::{is_closed, Capture};
 use super::clock::Clock;
 use super::d3d::{adapters, create_device, monitor_of, monitor_size, Adapter, Converter};
+use super::exclusive::Exclusive;
 use super::video_encoder::{find, VideoEncoder};
 use crate::*;
 use kept_core::settings::VideoSettings;
@@ -19,6 +20,10 @@ use windows::Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTIT
 
 /// A picture that does not change is sent again this often.
 const REPEAT_AFTER: Micros = 500_000;
+
+/// Together less than one frame at 60 fps.
+const SHORT_WAIT: Micros = 1_500;
+const SHORT_WAITS: u32 = 6;
 
 struct Recorder {
     stop: Arc<AtomicBool>,
@@ -153,6 +158,7 @@ impl Drop for Ticker {
 struct Parts {
     // Dropped in this order: capture first, the device last.
     capture: Capture,
+    exclusive: Exclusive,
     encoder: VideoEncoder,
     size: (u32, u32),
     converter: Converter,
@@ -191,7 +197,8 @@ impl Parts {
                 Ok((converter, encoder, device)) => {
                     let capture = Capture::start(t, &device, s.fps, clock)
                         .map_err(|e| PlatformError::CaptureUnavailable(e.to_string()))?;
-                    return Ok(Self { capture, encoder, size, converter, device, adapter });
+                    let exclusive = Exclusive::new(t, &device)?;
+                    return Ok(Self { capture, exclusive, encoder, size, converter, device, adapter });
                 }
                 Err(e) => {
                     tracing::warn!("{} could not start encoding: {e}", adapter.name);
@@ -200,6 +207,25 @@ impl Parts {
             }
         }
         Err(problem.map_or(PlatformError::NoHardwareEncoder { codec: s.codec }, |e| e.into()))
+    }
+
+    /// Sends what the encoder has finished. Returns false when nobody listens any more.
+    fn pass_on(&mut self, announced: &mut bool, out: &SyncSender<VideoEvent>) -> windows::core::Result<bool> {
+        for packet in self.encoder.receive()? {
+            if !*announced {
+                if !packet.keyframe {
+                    continue;
+                }
+                *announced = true;
+                if out.send(VideoEvent::Format(self.encoder.format().clone())).is_err() {
+                    return Ok(false);
+                }
+            }
+            if out.send(VideoEvent::Packet(packet)).is_err() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     fn run(
@@ -222,19 +248,8 @@ impl Parts {
         let mut is_away = false;
         while !stop.load(Ordering::Relaxed) {
             // Ask the encoder first: it only accepts a picture after it has requested one.
-            for packet in self.encoder.receive()? {
-                if !announced {
-                    if !packet.keyframe {
-                        continue;
-                    }
-                    announced = true;
-                    if out.send(VideoEvent::Format(self.encoder.format().clone())).is_err() {
-                        return Ok(StopReason::Requested);
-                    }
-                }
-                if out.send(VideoEvent::Packet(packet)).is_err() {
-                    return Ok(StopReason::Requested);
-                }
+            if !self.pass_on(&mut announced, out)? {
+                return Ok(StopReason::Requested);
             }
             let mut time = clock.now();
             let was_away = is_away;
@@ -243,12 +258,28 @@ impl Parts {
             }
             // Read even while away, so the window's newest picture is there on return.
             let newest = self.capture.newest()?;
+            let whole = !is_away && self.exclusive.needed(time, newest.as_ref());
+            if is_away {
+                self.exclusive.rest();
+            }
+            // A window that is closing cannot be captured again. The check below ends this then.
+            if let Err(e) = self.capture.pause(whole) {
+                if !self.capture.target_closed() {
+                    return Err(e);
+                }
+            }
             if is_away {
                 if !was_away {
                     // Drawn each time, since this happens rarely and the picture is large.
                     let picture = away::picture(&self.device, self.size)?;
                     latest = Some(self.converter.convert(&picture, self.size)?);
                     fresh = true;
+                }
+            } else if whole {
+                if let Some((texture, content, shown)) = self.exclusive.newest(&clock) {
+                    latest = Some(self.converter.convert(&texture, content)?);
+                    fresh = true;
+                    time = shown;
                 }
             } else if let Some(p) = newest {
                 latest = Some(self.converter.convert(&p.texture, p.content)?);
@@ -258,6 +289,17 @@ impl Parts {
             // Frames sit on an even grid, which editing programs handle best.
             let number = ((time * fps + 500_000) / 1_000_000).max(last_number + 1);
             let due = fresh || clock.now() - time_of(last_number) >= REPEAT_AFTER;
+            // A busy chip may ask for the next picture a little late. Waiting for the next turn
+            // would lose this one.
+            for _ in 0..SHORT_WAITS {
+                if !fresh || self.encoder.wants_picture() {
+                    break;
+                }
+                ticker.wait(SHORT_WAIT);
+                if !self.pass_on(&mut announced, out)? {
+                    return Ok(StopReason::Requested);
+                }
+            }
             if let (Some(picture), true, true) = (&latest, due, self.encoder.wants_picture()) {
                 let pts = time_of(number);
                 let key = pts - last_key >= KEYFRAME_INTERVAL;

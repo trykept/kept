@@ -59,6 +59,10 @@ pub struct Edit {
 }
 
 impl Edit {
+    pub fn file(&self) -> &str {
+        &self.file
+    }
+
     /// The file, what is heard, and the part when it is not all of it.
     pub fn state(&self) -> (String, Vec<Heard>, Option<Part>) {
         (self.file.clone(), self.sounds.clone(), (self.part != (0, self.length)).then_some(self.part))

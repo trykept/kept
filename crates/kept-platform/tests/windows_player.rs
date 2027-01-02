@@ -35,6 +35,7 @@ fn clip(dir: &Path) -> PathBuf {
         packets: packets.clone(),
     };
     let c = ClipData {
+        highlight: None,
         video_format: VideoFormat {
             codec: VideoCodec::H264,
             width: 640,

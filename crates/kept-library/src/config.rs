@@ -2,16 +2,20 @@
 
 use crate::app::{later, open, to_quality, with, App};
 use crate::*;
-use kept_core::settings::{CaptureMode, Hotkey, Language, Quality, Settings};
+use kept_core::settings::{CaptureMode, DiscordStatus, Hotkey, Quality, Settings, AUTO};
+use kept_core::texts::LANGUAGES;
 use kept_core::tr;
 use kept_library::{names, options};
-use kept_platform::shell::{self, Pick as Ask};
-use kept_platform::{keys, microphones};
+use kept_platform::shell::{self, Pick as Browse};
+use kept_platform::{keys, microphones, update};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use std::path::{Path, PathBuf};
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const CODE: &str = "https://github.com/trykept/kept";
 const LENGTHS: [u32; 7] = [15, 30, 60, 120, 300, 600, 1_200];
 const AFTER: [u32; 6] = [0, 3, 5, 10, 15, 30];
+const DISCORD: [DiscordStatus; 3] = [DiscordStatus::Off, DiscordStatus::Playing, DiscordStatus::Always];
 const HEIGHTS: [u32; 4] = [720, 1080, 1440, 2160];
 const RATES: [u32; 4] = [30, 60, 120, 144];
 const BITRATES: [u32; 6] = [10, 20, 30, 50, 80, 120];
@@ -56,7 +60,7 @@ fn microphone_list(chosen: &Option<String>) -> (Vec<String>, usize) {
             all.len() - 1
         }) + 1;
     }
-    all.insert(0, tr!("The one Windows uses", "El que usa Windows"));
+    all.insert(0, tr!("The one Windows uses"));
     (all, at)
 }
 
@@ -81,7 +85,7 @@ fn remove(all: &mut Vec<String>, at: i32) {
 }
 
 /// The dialog has its own thread, so the window stays alive behind it.
-fn ask(what: Ask, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+fn ask(what: Browse, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     std::thread::spawn(move || {
         if let Some(p) = shell::pick(what) {
             later(move |a| then(a, p));
@@ -135,7 +139,7 @@ pub fn connect(window: &Main) {
     });
     c.on_set_key(|at, text, ctrl, alt, shift, win| {
         // Alt, Ctrl and the like arrive by themselves first.
-        let Some(name) = options::key_name(&text, ctrl, alt, shift, win) else { return false };
+        let Some(name) = keys::pressed(&text, ctrl, alt, shift, win) else { return false };
         let mut done = false;
         with(|a| {
             let clips = a.hotkeys.len() as i32 - 3;
@@ -143,7 +147,7 @@ pub fn connect(window: &Main) {
             let place = if at < 0 { clips - 1 - at } else { at };
             let used = a.hotkeys.iter().enumerate().any(|(n, h)| n as i32 != place && *h == name);
             let problem = if used {
-                tr!("You already use {name} for something else.", "Ya usas {name} para otra cosa.")
+                tr!("You already use {} for something else.", name)
             } else {
                 keys::parse(&name).err().unwrap_or_default()
             };
@@ -200,7 +204,7 @@ pub fn connect(window: &Main) {
     });
     c.on_set_desktop(|on| change(|s| s.record_desktop = on));
     c.on_add_game(|| {
-        ask(Ask::Program, |a, p| {
+        ask(Browse::Program, |a, p| {
             a.change_settings(|s| add(&mut s.extra_games, p.to_string_lossy().into_owned()))
         })
     });
@@ -227,14 +231,38 @@ pub fn connect(window: &Main) {
         })
     });
     c.on_set_mono(|on| change(|s| s.audio.mic_mono = on));
+    c.on_set_isolate_voice(|on| change(|s| s.audio.isolate_voice = on));
     c.on_add_voice(|| {
-        ask(Ask::Program, |a, p| a.change_settings(|s| add(&mut s.audio.voice_apps, stem(&p))))
+        ask(Browse::Program, |a, p| a.change_settings(|s| add(&mut s.audio.voice_apps, stem(&p))))
     });
     c.on_remove_voice(|n| change(|s| remove(&mut s.audio.voice_apps, n)));
     c.on_add_never(|| {
-        ask(Ask::Program, |a, p| a.change_settings(|s| add(&mut s.audio.never_record, stem(&p))))
+        ask(Browse::Program, |a, p| a.change_settings(|s| add(&mut s.audio.never_record, stem(&p))))
     });
     c.on_remove_never(|n| change(|s| remove(&mut s.audio.never_record, n)));
+    c.on_set_auto_rocket(|on| {
+        with(|a| {
+            let _ = std::fs::remove_file(&a.paths.question);
+            a.change_settings(|s| (s.plays.rocket_league.on, s.plays.rocket_league.asked) = (on, true));
+        })
+    });
+    let weak = window.as_weak();
+    c.on_ask_auto_rocket(move || {
+        if let Some(w) = weak.upgrade() {
+            w.set_box(Ask::RocketLeague);
+        }
+    });
+    c.on_set_auto_play(|play, on| {
+        change(|s| {
+            let r = &mut s.plays.rocket_league;
+            match play {
+                Play::Goals => r.goals = on,
+                Play::Assists => r.assists = on,
+                Play::Saves => r.saves = on,
+                Play::Demolitions => r.demolitions = on,
+            }
+        })
+    });
     c.on_set_game(|name, on| {
         change(|s| {
             let g = s.games.entry(name.to_lowercase()).or_default();
@@ -252,7 +280,7 @@ pub fn connect(window: &Main) {
             tidy(s, &name);
         })
     });
-    c.on_change_folder(|| ask(Ask::Folder, |a, p| a.change_settings(|s| s.clip_dir = p)));
+    c.on_change_folder(|| ask(Browse::Folder, |a, p| a.change_settings(|s| s.clip_dir = p)));
     c.on_open_folder(|| {
         with(|a| {
             let _ = std::fs::create_dir_all(&a.dir);
@@ -260,9 +288,71 @@ pub fn connect(window: &Main) {
         })
     });
     c.on_set_language(|n| {
-        change(|s| s.language = [Language::Auto, Language::En, Language::Es][n.clamp(0, 2) as usize])
+        change(|s| {
+            s.language =
+                usize::try_from(n - 1).ok().and_then(|n| LANGUAGES.get(n)).map_or(AUTO, |l| l.code).into()
+        })
     });
+    c.on_set_messages(|on| change(|s| s.messages = on));
+    c.on_set_discord(|n| change(|s| s.discord = DISCORD[n.clamp(0, 2) as usize]));
+    c.set_version(VERSION.into());
+    c.on_look_for_newer(|| {
+        with(|a| a.newer(Newer::Looking));
+        std::thread::spawn(|| {
+            let found = update::look(&update::Source::usual(), VERSION, &|| true);
+            later(|a| match found {
+                Ok(Some(u)) => {
+                    a.ui(|w| w.global::<Config>().set_newer_version(u.version.as_str().into()));
+                    a.found = Some(u);
+                    a.newer(Newer::Found);
+                }
+                Ok(None) => a.newer(Newer::None),
+                Err(_) => a.newer(Newer::Failed),
+            });
+        });
+    });
+    c.on_get_newer(|| {
+        with(|a| {
+            // One that was not installed has nothing that an installer could replace.
+            let Some(u) = a.found.clone() else { return };
+            if !update::installed() {
+                return open(format!("{CODE}/releases/latest").into());
+            }
+            a.newer(Newer::Getting);
+            let dir = a.paths.update.clone();
+            std::thread::spawn(move || {
+                let file = update::bring(&u, &dir, &|| true);
+                later(|a| match file {
+                    Ok(file) => {
+                        a.install = Some(file);
+                        a.quit();
+                    }
+                    Err(_) => a.newer(Newer::Failed),
+                });
+            });
+        })
+    });
+    c.on_open_page(|p| {
+        open(match p {
+            Page::Website => kept_core::presence::WEBSITE.into(),
+            Page::Code => CODE.into(),
+            Page::Problem => format!("{CODE}/issues/new/choose").into(),
+            Page::Licenses => licenses(),
+            Page::Slint => "https://slint.dev".into(),
+            Page::Dpdfnet => "https://github.com/ceva-ip/DPDFNet".into(),
+            Page::Tract => "https://github.com/sonos/tract".into(),
+            Page::Icons => "https://github.com/google/material-design-icons".into(),
+        })
+    });
+    c.on_set_update(|on| change(|s| s.update = on));
+    c.on_set_sounds(|on| change(|s| s.sounds = on));
     c.on_set_start(|on| change(|s| s.start_with_system = on));
+}
+
+/// Everyone's licenses come with the installed Kept.
+fn licenses() -> PathBuf {
+    let here = std::env::current_exe().map(|exe| exe.with_file_name("LICENSE-others.txt"));
+    here.ok().filter(|f| f.exists()).unwrap_or_else(|| format!("{CODE}/blob/main/LICENSE").into())
 }
 
 /// Removes a game's entry when nothing in it differs from the rest.
@@ -274,6 +364,10 @@ fn tidy(s: &mut Settings, name: &str) {
 }
 
 impl App {
+    fn newer(&self, state: Newer) {
+        self.ui(|w| w.global::<Config>().set_newer(state));
+    }
+
     /// True if the page was open.
     pub fn leave_settings(&mut self) -> bool {
         let mut was = false;
@@ -310,7 +404,7 @@ impl App {
             keys: h.keys.as_str().into(),
             length: pick(&LENGTHS, h.seconds, options::seconds),
         });
-        let none = || tr!("No", "No");
+        let none = || tr!("No");
         let after = |v| if v == 0 { none() } else { options::seconds(v) };
         let custom = s.video.quality == Quality::Custom;
         let (rates, at) = options::with_present(&BITRATES, s.video.bitrate_mbps);
@@ -348,17 +442,27 @@ impl App {
             c.set_bitrate(Pick { labels: list(bitrates), index: if custom { at as i32 + 1 } else { 0 } });
             c.set_microphone_on(s.audio.record_microphone);
             c.set_mono(s.audio.mic_mono);
+            c.set_isolate_voice(s.audio.isolate_voice);
             c.set_voice_apps(texts(&s.audio.voice_apps));
             c.set_never_record(texts(&s.audio.never_record));
+            let r = &s.plays.rocket_league;
+            c.set_auto_rocket(r.on);
+            c.set_auto_goals(r.goals);
+            c.set_auto_assists(r.assists);
+            c.set_auto_saves(r.saves);
+            c.set_auto_demolitions(r.demolitions);
             c.set_games(list(games));
             c.set_folder(self.dir.to_string_lossy().as_ref().into());
             c.set_space(names::size(space).into());
-            c.set_language(match s.language {
-                Language::Auto => 0,
-                Language::En => 1,
-                Language::Es => 2,
-            });
+            let names = LANGUAGES.iter().map(|l| l.name.into());
+            let all: Vec<SharedString> = [tr!("Same as Windows").into()].into_iter().chain(names).collect();
+            let at = LANGUAGES.iter().position(|l| l.code == s.language).map_or(0, |n| n as i32 + 1);
+            c.set_language(Pick { labels: list(all), index: at });
             c.set_start_with_windows(s.start_with_system);
+            c.set_messages(s.messages);
+            c.set_sounds(s.sounds);
+            c.set_update(s.update);
+            c.set_discord(DISCORD.iter().position(|d| *d == s.discord).unwrap_or(0) as i32);
         });
     }
 }

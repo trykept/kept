@@ -38,5 +38,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("This system is not supported yet.");
+    eprintln!("Kept is for Windows only.");
 }

@@ -139,6 +139,7 @@ fn check(format: VideoFormat, packets: Vec<VideoPacket>) -> (String, [u8; 3], [u
     let path = dir.path().join("v.mp4");
     let last = packets.last().unwrap();
     let clip = kept_core::buffer::ClipData {
+        highlight: None,
         video_format: format,
         audio_format: kept_core::AudioFormat {
             asc: vec![0x11, 0x90],

@@ -1,8 +1,9 @@
 //! The picture shown while the user is not looking at the game: black, with a short text and Kept's ghost
 //! asleep.
 
+use super::letters::letters;
 use kept_core::tr;
-use windows::core::{w, Result, HSTRING};
+use windows::core::{Result, HSTRING};
 use windows::Win32::Foundation::{COLORREF, E_FAIL, HWND, RECT};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
@@ -68,23 +69,7 @@ unsafe fn draw((width, height): (u32, u32)) -> Result<Vec<u8>> {
         SetBkMode(dc, TRANSPARENT);
         let h = height as i32;
         let text = |text: String, size: i32, bold: bool, colour: u32, top: i32| {
-            let weight = if bold { FW_BOLD.0 } else { FW_NORMAL.0 };
-            let font = CreateFontW(
-                -size,
-                0,
-                0,
-                0,
-                weight as i32,
-                0,
-                0,
-                0,
-                DEFAULT_CHARSET,
-                OUT_DEFAULT_PRECIS,
-                CLIP_DEFAULT_PRECIS,
-                ANTIALIASED_QUALITY,
-                0,
-                w!("Segoe UI"),
-            );
+            let font = letters(dc, &text, size, bold);
             let before = SelectObject(dc, font.into());
             SetTextColor(dc, COLORREF(colour));
             let side = width as i32 / 12;
@@ -94,8 +79,8 @@ unsafe fn draw((width, height): (u32, u32)) -> Result<Vec<u8>> {
             SelectObject(dc, before);
             let _ = DeleteObject(font.into());
         };
-        let title = tr!("The game is not in focus", "El juego no está enfocado");
-        let about = tr!("so it is not being captured", "así que no se está capturando");
+        let title = tr!("The game is not in focus");
+        let about = tr!("so it is not being captured");
         // Colours here are blue, green, red.
         text(title, h / 18, true, 0x00_EC_EE_F0, h * 55 / 100);
         text(about, h / 30, false, 0x00_A8_A2_9F, h * 63 / 100);

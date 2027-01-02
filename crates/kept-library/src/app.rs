@@ -3,9 +3,11 @@
 use crate::editor::Edit;
 use crate::thumbs::{Pixels, Thumbs};
 use crate::*;
-use kept_core::settings::{Quality, Settings};
+use kept_core::presence::Doing;
+use kept_core::settings::{DiscordStatus, Quality, Settings};
 use kept_core::status::{Report, Status};
-use kept_core::{texts, Micros};
+use kept_core::update::Update;
+use kept_core::{texts, tr, Micros};
 use kept_library::catalog::{self, Clip, Library as Saved, Order as Sorting, Used};
 use kept_library::names;
 use kept_platform::paths::Paths;
@@ -59,8 +61,15 @@ pub struct App {
     pub exported: PathBuf,
     /// The keys in use, to avoid using one twice.
     pub hotkeys: Vec<String>,
+    /// What the user's Discord profile may show.
+    pub discord: DiscordStatus,
+    /// The user has said whether Rocket League clips are saved by themselves.
+    asked: bool,
     /// The window closes once the open clip is dealt with.
     pub quitting: bool,
+    /// A newer Kept, and its installer, which starts when the window has closed.
+    pub found: Option<Update>,
+    pub install: Option<PathBuf>,
     _look: Timer,
 }
 
@@ -130,7 +139,11 @@ pub fn start(window: &Main, paths: Paths) {
         edit: None,
         exported: PathBuf::new(),
         hotkeys: vec![],
+        discord: DiscordStatus::Off,
+        asked: false,
         quitting: false,
+        found: None,
+        install: None,
         _look: look,
     };
     app.read_settings();
@@ -195,7 +208,10 @@ pub fn start(window: &Main, paths: Paths) {
 }
 
 pub fn end() {
-    APP.set(None);
+    if let Some(file) = APP.take().and_then(|a| a.install) {
+        // Without it, this Kept goes on as it is, and the recorder tries again another day.
+        let _ = kept_platform::update::install(&file);
+    }
 }
 
 /// "Ctrl+F8" as two keys. Nothing for a key that is turned off.
@@ -216,6 +232,11 @@ fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, new: Vec<T>) {
             None => model.push(c),
         }
     }
+}
+
+/// Why Kept saved a clip by itself. Empty for other clips.
+fn tag(c: &Clip) -> String {
+    c.highlight.map(|h| h.label()).unwrap_or_default()
 }
 
 impl App {
@@ -257,6 +278,27 @@ impl App {
     }
 
     /// Runs every two seconds, so clips saved from a game appear by themselves.
+    /// For the user's Discord profile, if it shows that.
+    fn tell_doing(&self) {
+        if self.discord != DiscordStatus::Always {
+            return;
+        }
+        let mut doing = None;
+        self.ui(|w| {
+            if !w.window().is_minimized() {
+                doing = Some(if w.get_settings() { Doing::Settings } else { Doing::Library });
+            }
+        });
+        if let (Some(d @ Doing::Library), Some(e)) = (&mut doing, &self.edit) {
+            let file = e.file();
+            let game = self.clips.iter().find(|c| c.file == file).map(|c| c.game.clone());
+            *d = Doing::Clip { game: game.filter(|g| !g.is_empty()) };
+        }
+        if let Ok(text) = serde_json::to_string(&doing) {
+            shell::tell(&self.paths.window_class, &text);
+        }
+    }
+
     fn look(&mut self) {
         let idle = Report { status: Status::Waiting, long: false, desktop: false };
         let report =
@@ -279,6 +321,14 @@ impl App {
         if modified(&self.paths.settings) != self.settings_time {
             self.read_settings();
         }
+        self.tell_doing();
+        if !self.asked && self.paths.question.exists() {
+            self.ui(|w| {
+                if w.get_box() == Ask::None && !w.get_editing() {
+                    w.set_box(Ask::RocketLeague);
+                }
+            });
+        }
         self.looks += 1;
         if modified(&self.dir) != self.folder_time {
             self.refresh();
@@ -299,9 +349,9 @@ impl App {
             self.dir = dir;
             self.folder_time = None;
         }
-        let spanish = shell::spanish(s.language);
-        texts::set_spanish(spanish);
-        let _ = slint::select_bundled_translation(if spanish { "es" } else { "en" });
+        texts::choose(shell::language(&s.language));
+        // English is what the window is written in.
+        let _ = slint::select_bundled_translation(texts::chosen().code);
         self.ui(|w| {
             let list = w.global::<Library>();
             if let Some(h) = s.hotkeys.first() {
@@ -315,6 +365,8 @@ impl App {
         let games = s.games.values().filter_map(|g| g.seconds);
         let longest = s.hotkeys.iter().map(|h| h.seconds).chain(games).max().unwrap_or(0);
         self.longest = Micros::from(longest + s.after_hotkey_seconds) * 1_000_000 + MORE;
+        self.discord = s.discord;
+        self.asked = s.plays.rocket_league.on || s.plays.rocket_league.asked;
         self.show_settings(&s);
     }
 
@@ -376,7 +428,7 @@ impl App {
         let drive: String = self.dir.to_string_lossy().chars().take_while(|c| *c != '\\').collect();
         self.ui(|w| {
             let list = w.global::<Library>();
-            list.set_used(if all == 0 { "0 MB".into() } else { names::size(all).into() });
+            list.set_used(if all == 0 { tr!("{} MB", 0).into() } else { names::size(all).into() });
             list.set_free(names::size(free).into());
             list.set_whole(names::size(whole).into());
             list.set_drive(drive.into());
@@ -432,7 +484,8 @@ impl App {
         }
         let fits = |c: &&Clip| {
             let notes = self.saved.notes(&c.file);
-            let text = format!("{} {} {}", self.title(c), c.game, c.time).to_lowercase();
+            let tag = tag(c);
+            let text = format!("{} {} {} {tag}", self.title(c), c.game, c.time).to_lowercase();
             (self.show == Show::All || notes.favorite)
                 && (self.game.is_empty() || c.game == self.game)
                 && self.search.split_whitespace().all(|w| text.contains(w))
@@ -463,6 +516,7 @@ impl App {
                 apps: c.apps as i32,
                 size: if by_size { names::size(c.size).into() } else { "".into() },
                 favorite: notes.favorite,
+                tag: tag(c).into(),
                 loaded: picture.is_some(),
                 thumb: picture.cloned().unwrap_or_default(),
             };

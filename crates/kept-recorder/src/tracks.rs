@@ -2,6 +2,7 @@
 
 use kept_core::mixer::{default_in_mix, Mixer};
 use kept_core::timeline::{Block, SourceTimeline};
+use kept_core::voice::{to_mono, CleanVoice};
 use kept_core::*;
 use kept_platform::{AudioEncoder, PlatformError};
 use std::collections::HashMap;
@@ -90,6 +91,32 @@ struct Source {
     timeline: SourceTimeline,
     /// None for apps that share the "Other apps" track.
     track: Option<Track>,
+    microphone: bool,
+}
+
+/// A microphone whose noise is taken out while recording.
+struct Voice {
+    cleaner: Box<dyn CleanVoice>,
+    /// Frames still to leave out, since they were already heard before the cleaning began.
+    skip: usize,
+    heard: Option<(SourceId, Micros)>,
+}
+
+impl Voice {
+    /// Gives the clean sound, and when its first frame was heard.
+    fn clean(&mut self, id: SourceId, pts: Micros, samples: &[f32]) -> (Micros, Vec<f32>) {
+        let (mut mono, mut out) = (vec![], vec![]);
+        to_mono(samples, &mut mono);
+        let micros = |frames: usize| frames as i64 * 1_000_000 / i64::from(SAMPLE_RATE);
+        let end = pts + micros(mono.len());
+        self.heard = Some((id, end));
+        self.cleaner.push(&mono, &mut out);
+        let gone = self.skip.min(out.len());
+        out.drain(..gone);
+        self.skip -= gone;
+        let start = end - micros(self.cleaner.waiting() + self.cleaner.delay() + out.len());
+        (start, out.iter().flat_map(|v| [*v; CHANNELS]).collect())
+    }
 }
 
 pub struct Tracks {
@@ -102,6 +129,7 @@ pub struct Tracks {
     others_mixer: Mixer,
     others: Option<Track>,
     blocks: Vec<Block>,
+    voice: Option<Voice>,
 }
 
 impl Tracks {
@@ -118,6 +146,7 @@ impl Tracks {
             others_mixer: Mixer::new(),
             others: None,
             blocks: vec![],
+            voice: None,
         })
     }
 
@@ -134,6 +163,7 @@ impl Tracks {
     pub fn add(&mut self, s: SourceInfo) -> Option<SourceInfo> {
         let id = s.id;
         let shared = s.kind == SourceKind::OtherApps;
+        let microphone = s.kind == SourceKind::Microphone;
         self.mixer.set_source(id, default_in_mix(s.kind), 1.0);
         let (track, info) = if shared {
             self.others_mixer.set_source(id, true, 1.0);
@@ -146,15 +176,39 @@ impl Tracks {
         } else {
             (Some(Track::new()), Some(s))
         };
-        self.sources.insert(id, Source { timeline: SourceTimeline::new(), track });
+        self.sources.insert(id, Source { timeline: SourceTimeline::new(), track, microphone });
         self.infos.extend(info.clone());
         info
     }
 
     pub fn push(&mut self, id: SourceId, pts: Micros, samples: &[f32], out: &mut Packets) {
         let Some(s) = self.sources.get_mut(&id) else { return };
-        s.timeline.push(pts, samples, &mut self.blocks);
+        match &mut self.voice {
+            Some(v) if s.microphone => {
+                let (pts, clean) = v.clean(id, pts, samples);
+                s.timeline.push(pts, &clean, &mut self.blocks);
+            }
+            _ => s.timeline.push(pts, samples, &mut self.blocks),
+        }
         self.take_blocks(id, out);
+    }
+
+    /// Takes noise out of the microphone from now on.
+    pub fn start_cleaning(&mut self, cleaner: Box<dyn CleanVoice>) {
+        self.voice = Some(Voice { skip: cleaner.delay(), cleaner, heard: None });
+    }
+
+    /// Leaves the microphone as it is from now on.
+    pub fn stop_cleaning(&mut self, out: &mut Packets) {
+        let Some(mut v) = self.voice.take() else { return };
+        let Some((id, end)) = v.heard else { return };
+        // What the cleaner still holds comes out with as much silence.
+        let held = v.cleaner.delay() + v.cleaner.waiting();
+        let (pts, clean) = v.clean(id, end, &vec![0.0; held * CHANNELS]);
+        if let Some(s) = self.sources.get_mut(&id) {
+            s.timeline.push(pts, &clean, &mut self.blocks);
+            self.take_blocks(id, out);
+        }
     }
 
     fn take_blocks(&mut self, id: SourceId, out: &mut Packets) {

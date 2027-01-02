@@ -1,5 +1,6 @@
 //! Words and numbers as the user reads them.
 
+use kept_core::texts::tenths;
 use kept_core::tr;
 
 /// A readable name for a program such as "Microsoft.Media.Player".
@@ -23,11 +24,11 @@ pub fn length(micros: i64) -> String {
 pub fn size(bytes: u64) -> String {
     let mb = bytes as f64 / f64::from(1 << 20);
     match mb {
-        ..1.0 => format!("{} KB", (bytes >> 10).max(1)),
-        ..10.0 => format!("{mb:.1} MB"),
-        ..1000.0 => format!("{mb:.0} MB"),
-        ..102_400.0 => format!("{:.1} GB", mb / 1024.0),
-        _ => format!("{:.0} GB", mb / 1024.0),
+        ..1.0 => tr!("{} KB", (bytes >> 10).max(1)),
+        ..10.0 => tr!("{} MB", tenths(mb)),
+        ..1000.0 => tr!("{} MB", mb.round()),
+        ..102_400.0 => tr!("{} GB", tenths(mb / 1024.0)),
+        _ => tr!("{} GB", (mb / 1024.0).round()),
     }
 }
 
@@ -68,30 +69,30 @@ pub fn day(time: &str, today: &str) -> String {
         y * 365 + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + d
     };
     match count(b) - count(a) {
-        0 => return tr!("Today", "Hoy"),
-        1 => return tr!("Yesterday", "Ayer"),
+        0 => return tr!("Today"),
+        1 => return tr!("Yesterday"),
         _ => {}
     }
-    const MONTHS: [(&str, &str); 12] = [
-        ("January", "enero"),
-        ("February", "febrero"),
-        ("March", "marzo"),
-        ("April", "abril"),
-        ("May", "mayo"),
-        ("June", "junio"),
-        ("July", "julio"),
-        ("August", "agosto"),
-        ("September", "septiembre"),
-        ("October", "octubre"),
-        ("November", "noviembre"),
-        ("December", "diciembre"),
+    const MONTHS: [fn() -> String; 12] = [
+        || tr!("January"),
+        || tr!("February"),
+        || tr!("March"),
+        || tr!("April"),
+        || tr!("May"),
+        || tr!("June"),
+        || tr!("July"),
+        || tr!("August"),
+        || tr!("September"),
+        || tr!("October"),
+        || tr!("November"),
+        || tr!("December"),
     ];
-    let Some((en, es)) = MONTHS.get(a.1.wrapping_sub(1)) else { return String::new() };
+    let Some(month) = MONTHS.get(a.1.wrapping_sub(1)).map(|m| m()) else { return String::new() };
     let (year, day) = (a.0, a.2);
     if year == b.0 {
-        tr!("{en} {day}", "{day} de {es}")
+        tr!("{} {}", month, day)
     } else {
-        tr!("{en} {day}, {year}", "{day} de {es} de {year}")
+        tr!("{} {}, {}", month, day, year)
     }
 }
 

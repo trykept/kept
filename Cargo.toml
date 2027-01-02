@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/kept-core", "crates/kept-platform", "crates/kept-recorder", "crates/kept-library"]
+members = ["crates/kept-core", "crates/kept-platform", "crates/kept-recorder", "crates/kept-library", "crates/kept-voice", "crates/kept-setup"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +14,25 @@ opt-level = 1
 # Slow to optimize, and its tests do little work of their own.
 [profile.dev.package.kept-library]
 opt-level = 0
+
+# The voice model does a lot of arithmetic, in tests too.
+[profile.dev.package.kept-voice]
+opt-level = 3
+
+[profile.dev.package.tract-core]
+opt-level = 3
+
+[profile.dev.package.tract-data]
+opt-level = 3
+
+[profile.dev.package.tract-linalg]
+opt-level = 3
+
+[profile.dev.package.realfft]
+opt-level = 3
+
+[profile.dev.package.rustfft]
+opt-level = 3
 
 [profile.release]
 lto = "fat"

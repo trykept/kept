@@ -305,7 +305,7 @@ impl App {
     pub fn moment(&self, time: &str) -> String {
         match (names::day(time, &shell::now()), time.get(11..16)) {
             (day, Some(hour)) if !day.is_empty() => format!("{day}, {hour}"),
-            _ => tr!("Unknown", "Desconocido"),
+            _ => tr!("Unknown"),
         }
     }
 }

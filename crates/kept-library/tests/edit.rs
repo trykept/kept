@@ -44,6 +44,7 @@ fn clip() -> ClipData {
         data: vec![0; 8].into(),
     };
     ClipData {
+        highlight: None,
         video_format: VideoFormat {
             codec: VideoCodec::H264,
             width: 64,

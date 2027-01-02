@@ -3,18 +3,13 @@
 use crate::choices::Sound;
 use crate::fit::{any, plan, Plan};
 use kept_core::buffer::{ClipData, TrackData};
-use kept_core::mixer::Mixer;
 use kept_core::settings::{Quality, VideoSettings};
-use kept_core::timeline::Block;
 use kept_core::*;
-use kept_platform::{encode_again, new_aac_decoder, new_aac_encoder, Again, PlatformError};
+use kept_platform::{encode_again, mix_again, new_aac_decoder, Again, PlatformError, MIX_BITRATE};
 use std::path::{Path, PathBuf};
 
-const MIX_BITRATE: u32 = 160_000;
 /// How often a copy is made again when it came out too large.
 const TRIES: u32 = 8;
-/// Extra silent blocks that push the last real ones out of the encoder.
-const FLUSH: i64 = 8;
 
 pub fn apps(clip: &ClipData) -> Vec<SourceInfo> {
     clip.tracks.iter().skip(1).map(|t| t.source.clone()).collect()
@@ -34,40 +29,10 @@ fn remix_at(
     clip: &ClipData,
     sounds: &[Sound],
     bitrate: u32,
-    mut progress: impl FnMut(f32) -> bool,
+    progress: impl FnMut(f32) -> bool,
 ) -> Result<Option<TrackData>, PlatformError> {
-    let io = |e: std::io::Error| PlatformError::Os(e.to_string());
-    let mut encoder = new_aac_encoder(bitrate)?;
-    let mut mixer = Mixer::new();
-    let mut heard = vec![];
-    for (t, s) in clip.tracks.iter().skip(1).zip(sounds).filter(|(_, s)| s.gain() > 0.0) {
-        mixer.set_source(t.source.id, true, s.gain());
-        heard.push((t, new_aac_decoder(&clip.audio_format)?, 0i64));
-    }
-    let count = clip.tracks.iter().map(|t| t.packets.len()).max().unwrap_or(0) as i64;
-    let mut packets = vec![];
-    for index in 0..count + FLUSH {
-        for (t, decoder, next) in &mut heard {
-            // After the last packet, silence pushes out what the decoder still holds.
-            let packet = match t.packets.get(index as usize) {
-                Some(p) => p.data.load().map_err(io)?,
-                None => clip.audio_format.silence.clone(),
-            };
-            for samples in decoder.decode(&packet)?.as_chunks::<{ BLOCK_FRAMES * CHANNELS }>().0 {
-                mixer.push(t.source.id, &Block { index: *next, samples: samples[..].into(), silent: false });
-                *next += 1;
-            }
-        }
-        let ready = heard.iter().map(|h| h.2).min().unwrap_or(index + 1) - 1;
-        for b in mixer.take_ready(ready) {
-            packets.extend(encoder.encode(&b)?);
-        }
-        if index % 64 == 0 && !progress(index as f32 / count.max(1) as f32) {
-            return Ok(None);
-        }
-    }
-    packets.retain(|p| p.block < count);
-    Ok(Some(TrackData { source: clip.tracks[0].source.clone(), packets }))
+    let gains: Vec<f32> = sounds.iter().map(|s| s.gain()).collect();
+    mix_again(clip, &gains, bitrate, progress)
 }
 
 /// A clip to share: only the chosen sound, and only the chosen part.

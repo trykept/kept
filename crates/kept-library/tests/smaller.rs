@@ -31,6 +31,7 @@ fn clip_of(dir: &Path, src: &str) -> PathBuf {
     let packet = |block| AudioPacket { block, data: PacketData::Memory(quiet.clone()) };
     let source = SourceInfo { id: SourceId(0), kind: SourceKind::Mix, name: "Mix".into(), exe: None };
     let c = ClipData {
+        highlight: None,
         video_format: VideoFormat {
             codec: VideoCodec::H264,
             width: 640,

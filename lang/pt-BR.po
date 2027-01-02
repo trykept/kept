@@ -1,0 +1,1423 @@
+msgid ""
+msgstr ""
+"Language: pt-BR\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+# Kept's window
+
+msgid "As recorded"
+msgstr "Como foi gravado"
+
+msgid "Only the game"
+msgstr "Só o jogo"
+
+msgid "Game and voice chat"
+msgstr "Jogo e chat de voz"
+
+msgid "Everything"
+msgstr "Tudo"
+
+msgid "Microphone"
+msgstr "Microfone"
+
+msgid "Other apps"
+msgstr "Outros apps"
+
+msgid "All system sound"
+msgstr "Todo o som do sistema"
+
+msgid "Volume of {}"
+msgstr "Volume de {}"
+
+msgid "Listen only to {}"
+msgstr "Ouvir só {}"
+
+msgid "Mute {}"
+msgstr "Silenciar {}"
+
+msgid "Unmute {}"
+msgstr "Ativar o som de {}"
+
+msgid "Video"
+msgstr "Vídeo"
+
+msgid "This clip has no separate app sounds."
+msgstr "Este clipe não tem sons separados por app."
+
+msgid "End of the clip"
+msgstr "Fim do clipe"
+
+msgid "Start of the clip"
+msgstr "Início do clipe"
+
+msgid "Sound"
+msgstr "Som"
+
+msgid "Choose what is heard"
+msgstr "Escolha o que se ouve"
+
+msgid "Forget {}"
+msgstr "Esquecer {}"
+
+msgid "Save these sounds as a choice"
+msgstr "Salvar estes sons como opção"
+
+msgid "Share"
+msgstr "Compartilhar"
+
+msgid "Save as a new clip"
+msgstr "Salvar como novo clipe"
+
+msgid "Details"
+msgstr "Detalhes"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Change the name"
+msgstr "Mudar o nome"
+
+msgid "Favorite"
+msgstr "Favorito"
+
+msgid "Game"
+msgstr "Jogo"
+
+msgid "Recorded"
+msgstr "Gravado"
+
+msgid "Quality"
+msgstr "Qualidade"
+
+msgid "Size"
+msgstr "Tamanho"
+
+msgid "Shared"
+msgstr "Compartilhado"
+
+msgid "Not shared yet"
+msgstr "Ainda não compartilhado"
+
+msgid "Copied for Discord, {}"
+msgstr "Copiado para o Discord, {}"
+
+msgid "Show in folder"
+msgstr "Mostrar na pasta"
+
+msgid "Make smaller"
+msgstr "Diminuir o arquivo"
+
+msgid "Delete clip"
+msgstr "Excluir clipe"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "No Nitro needed"
+msgstr "Não precisa de Nitro"
+
+msgid "File"
+msgstr "Arquivo"
+
+msgid "Full quality"
+msgstr "Qualidade original"
+
+msgid "Drag this into your chat"
+msgstr "Arraste isto para o seu chat"
+
+msgid "Making a copy that fits"
+msgstr "Criando uma cópia que caiba"
+
+msgid "{}. It fits the 20 MB limit."
+msgstr "{}. Cabe no limite de 20 MB."
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Copy clip"
+msgstr "Copiar clipe"
+
+msgid "Then press Ctrl+V in Discord."
+msgstr "Depois aperte Ctrl+V no Discord."
+
+msgid "This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself."
+msgstr "É longo demais para o limite de 20 MB do Discord. Fique com uma parte mais curta e a cópia é feita sozinha."
+
+msgid "The copy could not be made."
+msgstr "Não deu para criar a cópia."
+
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgid "Saves the part you keep, with the sounds you chose, in the same quality."
+msgstr "Salva a parte que você escolheu, com os sons escolhidos, na mesma qualidade."
+
+msgid "Save file"
+msgstr "Salvar arquivo"
+
+msgid "Clips"
+msgstr "Clipes"
+
+msgid "Save changes"
+msgstr "Salvar mudanças"
+
+msgid "Pause"
+msgstr "Pausar"
+
+msgid "Play"
+msgstr "Reproduzir"
+
+msgid "Start clip here"
+msgstr "Começar o clipe aqui"
+
+msgid "End clip here"
+msgstr "Terminar o clipe aqui"
+
+msgid "Save picture"
+msgstr "Salvar imagem"
+
+msgid "You hear only part of it"
+msgstr "Você ouve só uma parte"
+
+msgid "Keeping {} s"
+msgstr "Ficam {} s"
+
+msgid "Saving the new sound"
+msgstr "Salvando o novo som"
+
+msgid "Saving the file"
+msgstr "Salvando o arquivo"
+
+msgid "Saving the new clip"
+msgstr "Salvando o novo clipe"
+
+msgid "Making the clip smaller"
+msgstr "Diminuindo o clipe"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgid "Pictures"
+msgstr "Capturas"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "All games"
+msgstr "Todos os jogos"
+
+msgid "Newest"
+msgstr "Mais novos"
+
+msgid "Oldest"
+msgstr "Mais antigos"
+
+msgid "Biggest"
+msgstr "Maiores"
+
+msgid "Order"
+msgstr "Ordenar"
+
+msgid "used by Kept"
+msgstr "usados pelo Kept"
+
+msgid "free"
+msgstr "livres"
+
+msgid "Long recordings"
+msgstr "Gravações longas"
+
+msgid "Saved files"
+msgstr "Arquivos salvos"
+
+msgid "Drive {}"
+msgstr "Unidade {}"
+
+msgid "of {}"
+msgstr "de {}"
+
+msgid "Show biggest first"
+msgstr "Mostrar os maiores primeiro"
+
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "{} apps"
+msgstr "{} apps"
+
+msgid "Copy for Discord"
+msgstr "Copiar para o Discord"
+
+msgid "Making a copy, {}%"
+msgstr "Criando uma cópia, {}%"
+
+msgid "1 clip"
+msgstr "1 clipe"
+
+msgid "{} clips"
+msgstr "{} clipes"
+
+msgid "No clips yet"
+msgstr "Ainda não há clipes"
+
+msgid "No favorites yet"
+msgstr "Ainda não há favoritos"
+
+msgid "No clips match"
+msgstr "Nenhum clipe encontrado"
+
+msgid "Open a game. When something good happens, press"
+msgstr "Abra um jogo. Quando acontecer algo bom, aperte"
+
+msgid "and the last {} seconds will be here."
+msgstr "e os últimos {} segundos estarão aqui."
+
+msgid "Saved"
+msgstr "Salvo"
+
+msgid "File saved, ready to share"
+msgstr "Arquivo salvo, pronto para compartilhar"
+
+msgid "Copied. Press Ctrl+V in Discord."
+msgstr "Copiado. Aperte Ctrl+V no Discord."
+
+msgid "This is too long for Discord's 20 MB limit. Open it and keep a shorter part."
+msgstr "É longo demais para o limite de 20 MB do Discord. Abra e fique com uma parte mais curta."
+
+msgid "Saved as a new clip"
+msgstr "Salvo como novo clipe"
+
+msgid "Picture saved"
+msgstr "Imagem salva"
+
+msgid "Now smaller: {}. The original is in the Recycle Bin."
+msgstr "Agora menor: {}. O original está na Lixeira."
+
+msgid "This clip is already about as small as that quality allows."
+msgstr "Este clipe já é quase tão pequeno quanto essa qualidade permite."
+
+msgid "Moved to the Recycle Bin"
+msgstr "Movido para a Lixeira"
+
+msgid "The settings file has a mistake. Fix it before changing anything here."
+msgstr "O arquivo de ajustes tem um erro. Corrija antes de mudar algo aqui."
+
+msgid "Favorites and titles could not be read. The old file was kept as library.broken.json."
+msgstr "Não deu para ler os favoritos e títulos. O arquivo antigo foi guardado como library.broken.json."
+
+msgid "This clip cannot be opened: {}"
+msgstr "Não dá para abrir este clipe: {}"
+
+msgid "That did not work: {}"
+msgstr "Não funcionou: {}"
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Make this clip smaller"
+msgstr "Diminuir este clipe"
+
+msgid "The original goes to the Recycle Bin."
+msgstr "O original vai para a Lixeira."
+
+msgid "Do you want clips of your plays in Rocket League?"
+msgstr "Quer clipes das suas jogadas no Rocket League?"
+
+msgid "Kept saves your best plays by itself. Only what you do counts, not your teammates."
+msgstr "O Kept salva suas melhores jogadas sozinho. Só conta o que você faz, não o seu time."
+
+msgid "Kept will change one line in a Rocket League settings file, which is the game's official way to tell other programs about your plays. If you turn this off, the line goes back. You can change all this in Settings."
+msgstr "O Kept vai mudar uma linha em um arquivo de ajustes do Rocket League, que é a forma oficial do jogo de contar suas jogadas a outros programas. Se você desativar, a linha volta a ser como era. Tudo isso pode ser mudado nos ajustes."
+
+msgid "No, thanks"
+msgstr "Não, obrigado"
+
+msgid "Turn on"
+msgstr "Ativar"
+
+msgid "Delete this clip?"
+msgstr "Excluir este clipe?"
+
+msgid "It goes to the Recycle Bin, so you can still get it back."
+msgstr "Ele vai para a Lixeira, então ainda dá para recuperar."
+
+msgid "Delete"
+msgstr "Excluir"
+
+msgid "Save your changes?"
+msgstr "Salvar as mudanças?"
+
+msgid "Don't save"
+msgstr "Não salvar"
+
+msgid "Save"
+msgstr "Salvar"
+
+msgid "You can use it in any other clip with one click."
+msgstr "Você pode usar em qualquer outro clipe com um clique."
+
+msgid "Minimize"
+msgstr "Minimizar"
+
+msgid "Maximize"
+msgstr "Maximizar"
+
+msgid "Recommended"
+msgstr "Recomendado"
+
+msgid "about {} MB for 30 s"
+msgstr "cerca de {} MB por 30 s"
+
+msgid "Featherweight"
+msgstr "Peso-pena"
+
+msgid "Sweet Spot"
+msgstr "Na medida"
+
+msgid "Showpiece"
+msgstr "Espetáculo"
+
+msgid "No Limits"
+msgstr "Sem limites"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "The smallest files that still look good"
+msgstr "Os menores arquivos que ainda ficam bons"
+
+msgid "Great quality in small files"
+msgstr "Ótima qualidade em arquivos pequenos"
+
+msgid "Even sharper, in medium files"
+msgstr "Ainda mais nítido, em arquivos médios"
+
+msgid "The best quality, whatever the size"
+msgstr "A melhor qualidade, não importa o tamanho"
+
+msgid "Change the key {}"
+msgstr "Mudar a tecla {}"
+
+msgid "Press a key"
+msgstr "Aperte uma tecla"
+
+msgid "Choose a key"
+msgstr "Escolher uma tecla"
+
+msgid "Turn off this key"
+msgstr "Desativar esta tecla"
+
+msgid "Remove {}"
+msgstr "Remover {}"
+
+msgid "Goals"
+msgstr "Gols"
+
+msgid "Hat tricks and overtime goals say so on the clip."
+msgstr "Hat-tricks e gols na prorrogação aparecem no clipe."
+
+msgid "Saves"
+msgstr "Defesas"
+
+msgid "Assists"
+msgstr "Assistências"
+
+msgid "Demolitions"
+msgstr "Demolições"
+
+msgid "Kept saves your best plays by itself, with the reason on each clip. You don't press anything."
+msgstr "O Kept salva suas melhores jogadas sozinho, com o motivo em cada clipe. Você não aperta nada."
+
+msgid "If the game is open, close it and open it again."
+msgstr "Se o jogo estiver aberto, feche e abra de novo."
+
+msgid "Goals, saves, assists and demolitions."
+msgstr "Gols, defesas, assistências e demolições."
+
+msgid "See it"
+msgstr "Ver"
+
+msgid "Looking for a newer version…"
+msgstr "Procurando uma versão mais nova…"
+
+msgid "You have the newest version."
+msgstr "Você tem a versão mais nova."
+
+msgid "Version {} is out."
+msgstr "A versão {} já saiu."
+
+msgid "Getting version {}. Kept will close and open again by itself."
+msgstr "Baixando a versão {}. O Kept vai fechar e abrir de novo sozinho."
+
+msgid "GitHub could not be reached. Try again in a while."
+msgstr "Não deu para conectar ao GitHub. Tente daqui a pouco."
+
+msgid "Free and open source, for everyone."
+msgstr "Grátis e de código aberto, para todo mundo."
+
+msgid "Update now"
+msgstr "Atualizar agora"
+
+msgid "Check for updates"
+msgstr "Buscar atualizações"
+
+msgid "Website"
+msgstr "Site"
+
+msgid "Source code"
+msgstr "Código-fonte"
+
+msgid "Report a problem"
+msgstr "Relatar um problema"
+
+msgid "Licenses"
+msgstr "Licenças"
+
+msgid "What Kept is made of"
+msgstr "Do que o Kept é feito"
+
+msgid "Almost all of it is Rust, a language for fast programs that use little memory."
+msgstr "Quase tudo é Rust, uma linguagem para programas rápidos que usam pouca memória."
+
+msgid "Recorder"
+msgstr "Gravador"
+
+msgid "This window"
+msgstr "Esta janela"
+
+msgid "Voice isolation"
+msgstr "Isolamento de voz"
+
+msgid "Installer"
+msgstr "Instalador"
+
+msgid "Thank you"
+msgstr "Obrigado"
+
+msgid "Kept stands on the work of people who share theirs."
+msgstr "O Kept existe graças a quem compartilha o próprio trabalho."
+
+msgid "Draws every window of Kept."
+msgstr "Desenha todas as janelas do Kept."
+
+msgid "The model that takes the noise out of your microphone."
+msgstr "O modelo que tira o ruído do seu microfone."
+
+msgid "Runs that model on your PC, without the internet."
+msgstr "Roda esse modelo no seu PC, sem internet."
+
+msgid "Most of the icons."
+msgstr "A maioria dos ícones."
+
+msgid "And to everyone who tries Kept, reports a problem or improves a translation."
+msgstr "E a todo mundo que testa o Kept, relata um problema ou melhora uma tradução."
+
+msgid "Recording"
+msgstr "Gravação"
+
+msgid "Clip keys"
+msgstr "Teclas de clipe"
+
+msgid "Play clips"
+msgstr "Clipes de jogadas"
+
+msgid "Each game"
+msgstr "Cada jogo"
+
+msgid "Storage"
+msgstr "Armazenamento"
+
+msgid "Clips folder"
+msgstr "Pasta de clipes"
+
+msgid "App"
+msgstr "Aplicativo"
+
+msgid "General"
+msgstr "Geral"
+
+msgid "About Kept"
+msgstr "Sobre o Kept"
+
+msgid "The settings file has a mistake"
+msgstr "O arquivo de ajustes tem um erro"
+
+msgid "Nothing here can change until it is fixed."
+msgstr "Nada aqui pode mudar até ele ser corrigido."
+
+msgid "Open the file"
+msgstr "Abrir o arquivo"
+
+msgid "Keys that keep a clip"
+msgstr "Teclas que guardam um clipe"
+
+msgid "Press one in a game to keep what just happened. Each key can keep a different length."
+msgstr "Aperte uma no jogo para guardar o que acabou de acontecer. Cada tecla pode guardar uma duração diferente."
+
+msgid "Keep a clip"
+msgstr "Guardar um clipe"
+
+msgid "Clip length"
+msgstr "Duração do clipe"
+
+msgid "Add a key"
+msgstr "Adicionar tecla"
+
+msgid "Other keys"
+msgstr "Outras teclas"
+
+msgid "Long recording"
+msgstr "Gravação longa"
+
+msgid "Press once to start recording the whole game, and again to stop."
+msgstr "Aperte uma vez para gravar o jogo inteiro, e outra para parar."
+
+msgid "Record the desktop"
+msgstr "Gravar a área de trabalho"
+
+msgid "Press once to start and again to stop. Works without a game."
+msgstr "Aperte uma vez para começar e outra para parar. Funciona sem jogo."
+
+msgid "Screenshot"
+msgstr "Captura de tela"
+
+msgid "Of the game, or of the whole screen when there is no game."
+msgstr "Do jogo, ou da tela inteira quando não há jogo."
+
+msgid "Keep recording after the key"
+msgstr "Continuar gravando após a tecla"
+
+msgid "Adds a little of what happens next to the end of the clip."
+msgstr "Adiciona um pouco do que vem depois ao fim do clipe."
+
+msgid "Record games"
+msgstr "Gravar jogos"
+
+msgid "Kept holds the last moments of your game, and saves them when you press the key or something good happens."
+msgstr "O Kept guarda os últimos momentos do seu jogo e salva quando você aperta a tecla ou acontece algo bom."
+
+msgid "Record the screen when there is no game"
+msgstr "Gravar a tela quando não há jogo"
+
+msgid "Lets the key work on the desktop too. Uses a little more of your PC all the time."
+msgstr "A tecla funciona também na área de trabalho. Usa um pouco mais do PC o tempo todo."
+
+msgid "Messages over the game"
+msgstr "Mensagens sobre o jogo"
+
+msgid "A small one for each clip, screenshot and recording. They are never in your clips, and nothing is put into the game."
+msgstr "Uma pequena para cada clipe, captura e gravação. Elas nunca aparecem nos seus clipes, e nada é colocado no jogo."
+
+msgid "Sounds"
+msgstr "Sons"
+
+msgid "They also play where messages cannot be shown, such as some full screen games."
+msgstr "Também tocam onde as mensagens não podem aparecer, como em alguns jogos em tela cheia."
+
+msgid "Games Kept does not find"
+msgstr "Jogos que o Kept não encontra"
+
+msgid "Games from Steam and other stores are found by themselves. Add any other here."
+msgstr "Os jogos da Steam e de outras lojas são encontrados sozinhos. Adicione qualquer outro aqui."
+
+msgid "Add a game"
+msgstr "Adicionar jogo"
+
+msgid "Recording quality"
+msgstr "Qualidade da gravação"
+
+msgid "For new clips. Every choice plays on any phone, computer or website."
+msgstr "Para os novos clipes. Todas as opções tocam em qualquer celular, computador ou site."
+
+msgid "By hand"
+msgstr "À mão"
+
+msgid "You can leave these as they are."
+msgstr "Você pode deixar tudo como está."
+
+msgid "Picture size"
+msgstr "Tamanho da imagem"
+
+msgid "Smaller games and screens keep their own size."
+msgstr "Jogos e telas menores mantêm o próprio tamanho."
+
+msgid "Pictures per second"
+msgstr "Quadros por segundo"
+
+msgid "Fixed bitrate"
+msgstr "Taxa de bits fixa"
+
+msgid "Replaces the four choices above. Choose one of them to go back."
+msgstr "Substitui as quatro opções acima. Escolha uma delas para voltar."
+
+msgid "Record the microphone"
+msgstr "Gravar o microfone"
+
+msgid "On its own track, so you can turn it off in any clip later."
+msgstr "Em uma faixa própria, para você poder desligar depois em qualquer clipe."
+
+msgid "Takes the keyboard, fans and other noise out of your voice. Clips are cleaned just after they are saved, on this PC."
+msgstr "Tira o teclado, as ventoinhas e outros ruídos da sua voz. Os clipes são limpos logo depois de salvos, neste PC."
+
+msgid "Same voice in both ears"
+msgstr "Mesma voz nos dois ouvidos"
+
+msgid "Turn this off only for a stereo microphone."
+msgstr "Desative só se o microfone for estéreo."
+
+msgid "Voice chat apps"
+msgstr "Apps de chat de voz"
+
+msgid "Heard in new clips together with the game. Other apps are recorded too, but start turned off."
+msgstr "São ouvidos nos novos clipes junto com o jogo. Os outros apps também são gravados, mas começam desligados."
+
+msgid "Add an app"
+msgstr "Adicionar app"
+
+msgid "Apps that are never recorded"
+msgstr "Apps que nunca são gravados"
+
+msgid "Their sound never reaches a clip, not even on a track of its own."
+msgstr "O som deles nunca chega a um clipe, nem em uma faixa própria."
+
+msgid "Games appear here once they have a clip. The length is for your first key."
+msgstr "Os jogos aparecem aqui quando têm um clipe. A duração é a da sua primeira tecla."
+
+msgid "Record {}"
+msgstr "Gravar {}"
+
+msgid "Where clips are saved"
+msgstr "Onde os clipes são salvos"
+
+msgid "Change"
+msgstr "Mudar"
+
+msgid "Clips take up {}. Clips you already have stay where they are when you change the folder."
+msgstr "Os clipes ocupam {}. Os que você já tem ficam onde estão se você mudar a pasta."
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Kept on your Discord profile"
+msgstr "Kept no seu perfil do Discord"
+
+msgid "A way to support Kept. “Always” also shows what you do in Kept, such as watching a clip."
+msgstr "Um jeito de apoiar o Kept. “Sempre” também mostra o que você faz no Kept, como ver um clipe."
+
+msgid "Nothing"
+msgstr "Nada"
+
+msgid "When I play"
+msgstr "Quando eu jogo"
+
+msgid "Always"
+msgstr "Sempre"
+
+msgid "Start with Windows"
+msgstr "Iniciar com o Windows"
+
+msgid "The recorder starts quietly beside the clock."
+msgstr "O gravador inicia em silêncio ao lado do relógio."
+
+msgid "Update by itself"
+msgstr "Atualizar sozinho"
+
+msgid "You have version {}. Once a day Kept looks on GitHub for a newer one, and installs it when you are not playing."
+msgstr "Você tem a versão {}. Uma vez por dia o Kept procura uma mais nova no GitHub e instala quando você não está jogando."
+
+msgid "Settings file"
+msgstr "Arquivo de ajustes"
+
+msgid "For changing everything by hand."
+msgstr "Para mudar tudo à mão."
+
+msgid "Recording {}"
+msgstr "Gravando {}"
+
+msgid "Starting {}"
+msgstr "Iniciando {}"
+
+msgid "Cannot record {}"
+msgstr "Não dá para gravar {}"
+
+msgid "Waiting for a game"
+msgstr "Esperando um jogo"
+
+msgid "Recording is off"
+msgstr "A gravação está desativada"
+
+msgid "Recorder stopped"
+msgstr "Gravador parado"
+
+msgid "Start it"
+msgstr "Iniciar"
+
+msgid "Clip {} s"
+msgstr "Clipe {} s"
+
+msgid "Record desktop"
+msgstr "Gravar a tela"
+
+# The installer and the uninstaller
+
+msgid "Is something wrong?"
+msgstr "Algo deu errado?"
+
+msgid "Tell us on GitHub. That's how we can fix it, for you and for everyone."
+msgstr "Conte para a gente no GitHub. É assim que podemos corrigir, para você e para todos."
+
+msgid "Open the page with the button below"
+msgstr "Abra a página com o botão abaixo"
+
+msgid "Choose “Report a problem”"
+msgstr "Escolha “Report a problem”"
+
+msgid "Write what happened, and press “Create”"
+msgstr "Escreva o que aconteceu e aperte “Create”"
+
+msgid "Report it on GitHub"
+msgstr "Relatar no GitHub"
+
+msgid "Are you leaving already?"
+msgstr "Já vai embora?"
+
+msgid "You choose what goes with Kept."
+msgstr "Você escolhe o que vai embora com o Kept."
+
+msgid "Delete my clips and screenshots"
+msgstr "Excluir meus clipes e capturas"
+
+msgid "Counting them…"
+msgstr "Contando…"
+
+msgid "There are none"
+msgstr "Não há nenhum"
+
+msgid "Clips: {0}. Screenshots: {1}. In all, {2}. They go to the Recycle Bin."
+msgstr "Clipes: {0}. Capturas: {1}. No total, {2}. Vão para a Lixeira."
+
+msgid "Delete my data"
+msgstr "Excluir meus dados"
+
+msgid "Your settings, favorites and clip titles"
+msgstr "Seus ajustes, favoritos e títulos dos clipes"
+
+msgid "Your clips stay in {}"
+msgstr "Seus clipes ficam em {}"
+
+msgid "See you soon."
+msgstr "Até logo."
+
+msgid "That did not work."
+msgstr "Não funcionou."
+
+msgid "Removing Kept…"
+msgstr "Removendo o Kept…"
+
+msgid "Closing Kept"
+msgstr "Fechando o Kept"
+
+msgid "Moving your clips to the Recycle Bin"
+msgstr "Movendo seus clipes para a Lixeira"
+
+msgid "Keeping your clips safe"
+msgstr "Mantendo seus clipes a salvo"
+
+msgid "Removing the program"
+msgstr "Removendo o programa"
+
+msgid "Kept is gone, but {} files could not be deleted. They are still in {}"
+msgstr "O Kept foi removido, mas não deu para excluir {} arquivos. Eles ainda estão em {}"
+
+msgid "Kept is gone. Your clips are still in {}"
+msgstr "O Kept foi removido. Seus clipes ainda estão em {}"
+
+msgid "Kept is gone. Thanks for trying it."
+msgstr "O Kept foi removido. Obrigado por testar."
+
+msgid "Keep Kept"
+msgstr "Ficar com o Kept"
+
+msgid "Uninstall anyway"
+msgstr "Desinstalar mesmo assim"
+
+msgid "Uninstall and delete clips"
+msgstr "Desinstalar e excluir clipes"
+
+msgid "Uninstall"
+msgstr "Desinstalar"
+
+msgid "Open my clips"
+msgstr "Abrir meus clipes"
+
+msgid "You"
+msgstr "Você"
+
+msgid "Online"
+msgstr "On-line"
+
+msgid "Playing"
+msgstr "Jogando"
+
+msgid "{} with Kept"
+msgstr "{} com Kept"
+
+msgid "Keeping the best plays"
+msgstr "Guardando as melhores jogadas"
+
+msgid "Watching a {} clip"
+msgstr "Vendo um clipe de {}"
+
+msgid "Idle"
+msgstr "Inativo"
+
+msgid "No ads, no watermark, no account"
+msgstr "Sem anúncios, sem marca d'água, sem conta"
+
+msgid "{} elapsed"
+msgstr "{} decorridos"
+
+msgid "Download Kept"
+msgstr "Baixar o Kept"
+
+msgid "Ready"
+msgstr "Pronto"
+
+msgid "Keep what just happened."
+msgstr "Guarde o que acabou de acontecer."
+
+msgid "You already have Kept."
+msgstr "Você já tem o Kept."
+
+msgid "Kept remembers the last moments of your game, and saves them when you press a key. Let's get it just right for you."
+msgstr "O Kept lembra os últimos momentos do seu jogo e salva quando você aperta uma tecla. Vamos deixá-lo do seu jeito."
+
+msgid "This updates it to the newest version. Your clips and your settings stay as they are."
+msgstr "Isto atualiza para a versão mais nova. Seus clipes e ajustes ficam como estão."
+
+msgid "Looking at your PC…"
+msgstr "Olhando o seu PC…"
+
+msgid "This PC can't record."
+msgstr "Este PC não consegue gravar."
+
+msgid "Your PC can do it."
+msgstr "Seu PC dá conta."
+
+msgid "Your PC has plenty to spare."
+msgstr "Seu PC tem de sobra."
+
+msgid "Its graphics card cannot make video by itself, and Kept needs that so your games don't slow down. Updating its drivers may help."
+msgstr "A placa de vídeo não consegue criar vídeo sozinha, e o Kept precisa disso para não deixar seus jogos lentos. Atualizar os drivers pode ajudar."
+
+msgid "So Kept can recommend what suits it best. None of this leaves your PC."
+msgstr "Assim o Kept pode recomendar o que combina mais com ele. Nada disso sai do seu PC."
+
+msgid "Processor"
+msgstr "Processador"
+
+msgid "Memory"
+msgstr "Memória"
+
+msgid "Graphics"
+msgstr "Placa de vídeo"
+
+msgid "Disk"
+msgstr "Disco"
+
+msgid "How do you want your clips?"
+msgstr "Como você quer seus clipes?"
+
+msgid "Recommended for your PC"
+msgstr "Recomendado para o seu PC"
+
+msgid "about {} MB a clip"
+msgstr "cerca de {} MB por clipe"
+
+msgid "You have plenty of room, so you can have more quality."
+msgstr "Você tem bastante espaço, então pode ter mais qualidade."
+
+msgid "You have little room left on the disk, so small files suit you best."
+msgstr "Sobra pouco espaço no disco, então arquivos pequenos são a melhor opção."
+
+msgid "Small files leave more of your PC for the game."
+msgstr "Arquivos pequenos deixam mais do seu PC para o jogo."
+
+msgid "It looks great and takes little room."
+msgstr "Fica ótimo e ocupa pouco espaço."
+
+msgid "About {} clips like this fit. They are made at {} and 60 pictures a second."
+msgstr "Cabem cerca de {} clipes assim. São feitos em {} e 60 quadros por segundo."
+
+msgid "Just your voice."
+msgstr "Só a sua voz."
+
+msgid "We recommend it"
+msgstr "Nós recomendamos"
+
+msgid "Takes out the keyboard, fans and other noise"
+msgstr "Tira o teclado, as ventoinhas e outros ruídos"
+
+msgid "Trying it on your processor…"
+msgstr "Testando no seu processador…"
+
+msgid "Your processor cleans a 30-second clip in about {} seconds, after saving it. It uses nothing while you play."
+msgstr "Seu processador limpa um clipe de 30 segundos em cerca de {} segundos, depois de salvar. Não usa nada enquanto você joga."
+
+msgid "On your processor each clip would take a long time to clean. Better without it, though you can turn it on."
+msgstr "No seu processador cada clipe demoraria para ser limpo. Melhor sem, mas você pode ativar."
+
+msgid "Someone talking near you will still be heard."
+msgstr "Alguém falando perto de você ainda será ouvido."
+
+msgid "One key and it's yours."
+msgstr "Uma tecla e é seu."
+
+msgid "Keep the last 30 seconds"
+msgstr "Guardar os últimos 30 segundos"
+
+msgid "Press the key you want"
+msgstr "Aperte a tecla que você quer"
+
+msgid "Click the key to change it"
+msgstr "Clique na tecla para mudar"
+
+msgid "Quietly, beside the clock"
+msgstr "Em silêncio, ao lado do relógio"
+
+msgid "Kept is free and open source. If you like it, you can show it on your Discord profile."
+msgstr "O Kept é grátis e de código aberto. Se você gostar, pode mostrá-lo no seu perfil do Discord."
+
+msgid "Kept doesn't show on Discord"
+msgstr "O Kept não aparece no Discord"
+
+msgid "Only during a game, as in “Rocket League with Kept”"
+msgstr "Só durante um jogo, como em “Rocket League com Kept”"
+
+msgid "Whenever Kept is open"
+msgstr "Sempre que o Kept estiver aberto"
+
+msgid "Also what you do in Kept, such as watching a clip"
+msgstr "Também o que você faz no Kept, como ver um clipe"
+
+msgid "Kept is up and running."
+msgstr "O Kept está funcionando."
+
+msgid "Installing Kept…"
+msgstr "Instalando o Kept…"
+
+msgid "Copying Kept"
+msgstr "Copiando o Kept"
+
+msgid "Saving your choices"
+msgstr "Salvando suas escolhas"
+
+msgid "Adding it to the start menu"
+msgstr "Adicionando ao menu Iniciar"
+
+msgid "Starting the recorder"
+msgstr "Iniciando o gravador"
+
+msgid "It waits beside the clock. Press {} in a game and the last 30 seconds are yours."
+msgstr "Ele espera ao lado do relógio. Aperte {} no jogo e os últimos 30 segundos são seus."
+
+msgid "Change settings"
+msgstr "Mudar ajustes"
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "Start"
+msgstr "Começar"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Continue anyway"
+msgstr "Continuar mesmo assim"
+
+msgid "Install Kept"
+msgstr "Instalar o Kept"
+
+msgid "Open Kept"
+msgstr "Abrir o Kept"
+
+# Messages, menus and names
+
+msgid "Demolition"
+msgstr "Demolição"
+
+msgid "{} demolitions"
+msgstr "{} demolições"
+
+msgid "Assist"
+msgstr "Assistência"
+
+msgid "{} assists"
+msgstr "{} assistências"
+
+msgid "Shot saved"
+msgstr "Defesa"
+
+msgid "{} saves"
+msgstr "{} defesas"
+
+msgid "Goal"
+msgstr "Gol"
+
+msgid "{} goals"
+msgstr "{} gols"
+
+msgid "Epic save"
+msgstr "Defesa épica"
+
+msgid "{} epic saves"
+msgstr "{} defesas épicas"
+
+msgid "Overtime goal"
+msgstr "Gol na prorrogação"
+
+msgid "Hat trick"
+msgstr "Hat-trick"
+
+msgid "My clips train nobody's AI"
+msgstr "Meus clipes não treinam a IA de ninguém"
+
+msgid "Like Medal, without the bloat"
+msgstr "Como o Medal, mas sem enrolação"
+
+msgid "Looking at clips"
+msgstr "Olhando clipes"
+
+msgid "In the settings"
+msgstr "Nos ajustes"
+
+msgid "Watching a clip"
+msgstr "Vendo um clipe"
+
+msgid "the settings file has a mistake: {}"
+msgstr "o arquivo de ajustes tem um erro: {}"
+
+msgid "the settings file cannot be read: {}"
+msgstr "não dá para ler o arquivo de ajustes: {}"
+
+msgid "{} was {}, which is out of range. Using {}."
+msgstr "{} era {}, que está fora dos limites. Usando {}."
+
+msgid "Clip length for {}"
+msgstr "Duração do clipe para {}"
+
+msgid "Recording after the hotkey"
+msgstr "Gravação após a tecla"
+
+msgid "Video height{}"
+msgstr "Altura do vídeo{}"
+
+msgid "Frame rate{}"
+msgstr "Quadros por segundo{}"
+
+msgid "Bitrate{}"
+msgstr "Taxa de bits{}"
+
+msgid " for {}"
+msgstr " para {}"
+
+msgid "{} MB"
+msgstr "{} MB"
+
+msgid "The one Windows uses"
+msgstr "O que o Windows usa"
+
+msgid "You already use {} for something else."
+msgstr "Você já usa {} para outra coisa."
+
+msgid "No"
+msgstr "Não"
+
+msgid "Same as Windows"
+msgstr "Igual ao Windows"
+
+msgid "{} KB"
+msgstr "{} KB"
+
+msgid "{} GB"
+msgstr "{} GB"
+
+msgid "Today"
+msgstr "Hoje"
+
+msgid "Yesterday"
+msgstr "Ontem"
+
+msgid "January"
+msgstr "janeiro"
+
+msgid "February"
+msgstr "fevereiro"
+
+msgid "March"
+msgstr "março"
+
+msgid "April"
+msgstr "abril"
+
+msgid "May"
+msgstr "maio"
+
+msgid "June"
+msgstr "junho"
+
+msgid "July"
+msgstr "julho"
+
+msgid "August"
+msgstr "agosto"
+
+msgid "September"
+msgstr "setembro"
+
+msgid "October"
+msgstr "outubro"
+
+msgid "November"
+msgstr "novembro"
+
+msgid "December"
+msgstr "dezembro"
+
+msgid "{} {}"
+msgstr "{1} de {0}"
+
+msgid "{} {}, {}"
+msgstr "{1} de {0} de {2}"
+
+msgid "Unknown"
+msgstr "Desconhecido"
+
+msgid "no graphics chip in this PC can encode {} video"
+msgstr "nenhuma placa de vídeo deste PC consegue codificar vídeo {}"
+
+msgid "this window or screen cannot be captured: {}"
+msgstr "não dá para capturar esta janela ou tela: {}"
+
+msgid "the window is gone"
+msgstr "a janela sumiu"
+
+msgid "The game is not in focus"
+msgstr "O jogo não está em foco"
+
+msgid "so it is not being captured"
+msgstr "então não está sendo capturado"
+
+msgid "The hotkey \"{}\" has more than one key."
+msgstr "O atalho “{}” tem mais de uma tecla."
+
+msgid "The hotkey \"{}\" is not a key Kept knows."
+msgstr "O atalho “{}” não é uma tecla que o Kept conheça."
+
+msgid "The hotkey \"{}\" has no key."
+msgstr "O atalho “{}” não tem tecla."
+
+msgid "The hotkey \"{}\" would block typing. Add Ctrl or Alt."
+msgstr "O atalho “{}” atrapalharia a digitação. Adicione Ctrl ou Alt."
+
+msgid "Kept is up to date, with version {}."
+msgstr "O Kept está atualizado, na versão {}."
+
+msgid "Not recording {}: {}"
+msgstr "{} não está sendo gravado: {}"
+
+msgid "Starting to record {}"
+msgstr "Começando a gravar {}"
+
+msgid "Waiting for the window of {}"
+msgstr "Esperando a janela de {}"
+
+msgid "Kept's window is missing. Installing Kept again brings it back."
+msgstr "A janela do Kept está faltando. Instalar o Kept de novo a traz de volta."
+
+msgid "The settings could not be saved: {}"
+msgstr "Não deu para salvar os ajustes: {}"
+
+msgid "The previous settings are still in use: {}"
+msgstr "Os ajustes anteriores continuam em uso: {}"
+
+msgid "\"Start with Windows\" could not be changed: {}"
+msgstr "Não deu para mudar “Iniciar com o Windows”: {}"
+
+msgid "Do you want clips of your plays in Rocket League? Click here to choose what to save."
+msgstr "Quer clipes das suas jogadas no Rocket League? Clique aqui para escolher o que salvar."
+
+msgid "Play clips are ready for Rocket League. If the game is open, close it and open it again."
+msgstr "Os clipes de jogadas estão prontos para o Rocket League. Se o jogo estiver aberto, feche e abra de novo."
+
+msgid "Open Rocket League once and close it, so Kept can prepare play clips."
+msgstr "Abra o Rocket League uma vez e feche, para o Kept preparar os clipes de jogadas."
+
+msgid "Rocket League's settings file could not be changed: {}"
+msgstr "Não deu para mudar o arquivo de ajustes do Rocket League: {}"
+
+msgid "Clip saved"
+msgstr "Clipe salvo"
+
+msgid "Fix the mistake in the settings file first."
+msgstr "Corrija primeiro o erro no arquivo de ajustes."
+
+msgid "{} is not being recorded yet, because it shows no picture. If this does not change, choose \"borderless window\" in the game's video settings."
+msgstr "{} ainda não está sendo gravado, porque não mostra imagem. Se isso não mudar, escolha “janela sem bordas” nos ajustes de vídeo do jogo."
+
+msgid "{} is not being recorded: {}"
+msgstr "{} não está sendo gravado: {}"
+
+msgid "{} cannot be recorded: {}"
+msgstr "Não dá para gravar {}: {}"
+
+msgid "No game is being recorded. The desktop can be recorded with its own key."
+msgstr "Nenhum jogo está sendo gravado. A área de trabalho pode ser gravada com a própria tecla."
+
+msgid "Long recording started"
+msgstr "Gravação longa iniciada"
+
+msgid "Desktop"
+msgstr "Área de trabalho"
+
+msgid "Recording the desktop"
+msgstr "Gravando a área de trabalho"
+
+msgid "The desktop cannot be recorded: {}"
+msgstr "Não dá para gravar a área de trabalho: {}"
+
+msgid "Recording saved"
+msgstr "Gravação salva"
+
+msgid "The screenshot could not be taken: {}"
+msgstr "Não deu para fazer a captura de tela: {}"
+
+msgid "Screenshot saved"
+msgstr "Captura de tela salva"
+
+msgid "There is nothing to save: no game is being recorded."
+msgstr "Não há nada para salvar: nenhum jogo está sendo gravado."
+
+msgid "The clip could not be saved: recording ended first."
+msgstr "Não deu para salvar o clipe: a gravação terminou antes."
+
+msgid "Kept overlay available in this game"
+msgstr "Overlay do Kept disponível neste jogo"
+
+msgid "A clip that was interrupted last time has been recovered: {}"
+msgstr "Um clipe interrompido da última vez foi recuperado: {}"
+
+msgid "{} clips that were interrupted last time have been recovered."
+msgstr "{} clipes interrompidos da última vez foram recuperados."
+
+msgid "A clip was cut off while saving and may not play: {}"
+msgstr "Um clipe foi cortado ao salvar e pode não tocar: {}"
+
+msgid "{} clips were cut off while saving and may not play: {}"
+msgstr "{} clipes foram cortados ao salvar e podem não tocar: {}"
+
+msgid "Another program already uses the hotkey \"{}\"."
+msgstr "Outro programa já usa o atalho “{}”."
+
+msgid "The clip could not be saved: {}"
+msgstr "Não deu para salvar o clipe: {}"
+
+msgid "The recording has already ended."
+msgstr "A gravação já terminou."
+
+msgid "Recording was interrupted for {} seconds."
+msgstr "A gravação foi interrompida por {} segundos."
+
+msgid "The buffer folder cannot be used: {}"
+msgstr "Não dá para usar a pasta temporária: {}"
+
+msgid "The disk cannot hold the whole buffer, so clips may be shorter: {}"
+msgstr "O disco não comporta tudo, então os clipes podem ser mais curtos: {}"
+
+msgid "There is no clip: nothing has been recorded yet."
+msgstr "Não há clipe: nada foi gravado ainda."
+
+msgid "The long recording stopped, because the disk cannot be written: {}"
+msgstr "A gravação longa parou, porque não dá para escrever no disco: {}"
+
+msgid "The long recording could not be saved: {}"
+msgstr "Não deu para salvar a gravação longa: {}"
+
+msgid "There is no recording: no picture came."
+msgstr "Não há gravação: nenhuma imagem chegou."
+
+msgid "The long recording could not start: {}"
+msgstr "Não deu para iniciar a gravação longa: {}"
+
+msgid "Save clip"
+msgstr "Salvar clipe"
+
+msgid "Stop the long recording"
+msgstr "Parar a gravação longa"
+
+msgid "Start a long recording"
+msgstr "Iniciar uma gravação longa"
+
+msgid "Stop recording the desktop"
+msgstr "Parar de gravar a área de trabalho"
+
+msgid "Take a screenshot"
+msgstr "Fazer uma captura de tela"
+
+msgid "Open clips folder"
+msgstr "Abrir pasta de clipes"
+
+msgid "Open settings file"
+msgstr "Abrir arquivo de ajustes"
+
+msgid "Quit"
+msgstr "Sair"
+
+msgid "Kept is still open. Close it and try again."
+msgstr "O Kept ainda está aberto. Feche e tente de novo."
+
+msgid "Kept could not be copied: {}"
+msgstr "Não deu para copiar o Kept: {}"
+
+msgid "Your choices could not be saved: {}"
+msgstr "Não deu para salvar suas escolhas: {}"
+
+msgid "Kept could not be added to Windows: {}"
+msgstr "Não deu para adicionar o Kept ao Windows: {}"
+
+msgid "Kept could not start: {}"
+msgstr "Não deu para iniciar o Kept: {}"
+
+msgid "Windows does not let go of Kept's files. Restart the PC and try again."
+msgstr "O Windows não libera os arquivos do Kept. Reinicie o PC e tente de novo."
+
+msgid "{} threads"
+msgstr "{} threads"
+
+msgid "More than enough"
+msgstr "Mais que suficiente"
+
+msgid "Enough"
+msgstr "Suficiente"
+
+msgid "None found"
+msgstr "Nenhuma encontrada"
+
+msgid "Records without slowing the game"
+msgstr "Grava sem deixar o jogo lento"
+
+msgid "Cannot record"
+msgstr "Não consegue gravar"
+
+msgid "{} already does something else in Kept."
+msgstr "{} já faz outra coisa no Kept."
+
+msgid "Choose your language"
+msgstr "Escolha seu idioma"

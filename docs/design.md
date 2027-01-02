@@ -22,7 +22,7 @@ In the storage panel, clips are `accent`, long recordings `mint`, pictures `star
 
 ## Type and space
 
-Segoe UI. 14 px for almost everything, 20 px bold for the name of a page, 16 px bold for a day, 13 px for explanations and 11 px only under the sidebar icons.
+Kept Sans, our own letters, in `fonts`. Where a name has letters that it lacks, Windows' own are used. 14 px for almost everything, 20 px bold for the name of a page, 16 px bold for a day, 13 px for explanations and 11 px only under the sidebar icons.
 
 Space comes in steps of 4. Cards are 16 apart and pages have 24 at the sides. Corners are 8 on cards and menus, 6 on buttons.
 

@@ -1,0 +1,11 @@
+[package]
+name = "kept-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Takes noise out of the microphone's sound"
+
+[dependencies]
+kept-core = { path = "../kept-core" }
+realfft = "3"
+tract-onnx = "0.23"

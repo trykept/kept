@@ -31,6 +31,14 @@ After a game closes, the footage stays available for about one clip length. In a
 
 Over the first 69 minutes of a long recording of a test window, memory stayed between 151 and 158 MB, growing at most 6.4 MB after the first minute (limit: 10 MB). Sound and picture at the end of a two-hour recording are not checked yet. In a one-minute recording they were within 17.2 ms (limit: 40 ms).
 
+## Voice isolation
+
+On a Ryzen AI 7 350 with 16 threads, January 2027.
+
+- After a clip is saved, a separate program at the lowest priority cleans it. A 28-second clip took 18 seconds, 16.5 seconds of one core and 77 MB, all given back at the end. Nothing is used while playing.
+- A long recording is cleaned while it is made, with the smaller model: about 14% of one core, or 0.9% of this processor.
+- With a keyboard over a voice, the voice was 3.8 dB above everything else before and 23 dB after, and did not move by a single sample.
+
 ## Not measured yet
 
 - Two hours in one piece, with sound and picture compared at the end.

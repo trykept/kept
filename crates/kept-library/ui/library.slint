@@ -10,6 +10,8 @@ export struct Card {
     // Shown instead of the apps when the biggest come first.
     size: string,
     favorite: bool,
+    // Why Kept saved it by itself.
+    tag: string,
     thumb: image,
     loaded: bool,
 }
@@ -354,7 +356,7 @@ component CardView inherits Rectangle {
     border-radius: Look.corner;
     background: Look.card;
     accessible-role: button;
-    accessible-label: card.title + ", " + card.length;
+    accessible-label: card.title + ", " + card.length + (card.tag == "" ? "" : ", " + card.tag);
     accessible-action-default => { Library.open(card.file); }
     picture := Rectangle {
         x: 0;
@@ -375,6 +377,15 @@ component CardView inherits Rectangle {
             border-radius: 4px;
             background: #000000C8;
             length-text := Words { text: root.card.length; font-size: 13px; font-weight: 600; }
+        }
+        if root.card.tag != "": Rectangle {
+            x: 8px;
+            y: parent.height - self.height - 8px;
+            width: min(tag-text.preferred-width + 14px, parent.width - 90px);
+            height: 21px;
+            border-radius: 4px;
+            background: Look.accent;
+            tag-text := Words { width: min(self.preferred-width, parent.width - 14px); text: root.card.tag; color: Look.on-accent; font-size: 13px; font-weight: 700; }
         }
         if touch.has-hover || star.has-hover || root.card.favorite: Rectangle {
             x: 8px;

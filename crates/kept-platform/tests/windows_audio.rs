@@ -364,6 +364,7 @@ fn aac_round_trip() {
         data: vec![0; 8].into(),
     };
     let clip = ClipData {
+        highlight: None,
         video_format: VideoFormat {
             codec: VideoCodec::H264,
             width: 64,

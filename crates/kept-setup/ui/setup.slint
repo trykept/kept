@@ -1,0 +1,429 @@
+import { Look, Switch } from "../../kept-library/ui/parts.slint";
+import { Title, Quiet, Big, Answer, Line, Why, Page, Steps, Ghost, Top, Jobs } from "parts.slint";
+import { RemoveWindow } from "remove.slint";
+export { RemoveWindow }
+
+export enum Advice { usual, plenty, little-space, small-pc }
+export enum Voice { measuring, good, slow }
+
+export struct Part { value: string, note: string }
+
+component PartCard inherits Rectangle {
+    in property <string> title;
+    in property <Part> part;
+    in property <bool> known;
+    in property <bool> next;
+    property <float> shown: known ? 1 : 0;
+    animate shown { duration: 500ms; easing: ease-out-quart; }
+    height: 96px;
+    border-radius: 10px;
+    background: Look.card;
+    clip: true;
+    Text { x: 16px; y: 13px; text: root.title; color: Look.quiet; font-size: 13px; }
+    Text { x: 16px; y: 34px + (1 - root.shown) * 9px; width: parent.width - 32px; text: root.part.value; color: Look.text; opacity: root.shown; font-weight: 650; font-size: 15.5px; overflow: elide; }
+    Text { x: 16px; y: 59px; width: parent.width - 32px; text: root.part.note; color: Look.good; opacity: root.shown; font-size: 13.5px; overflow: elide; }
+    Rectangle {
+        x: 0;
+        y: parent.height - 3px;
+        height: 3px;
+        width: root.next || root.known ? 100% : 0%;
+        opacity: root.known ? 0 : 1;
+        background: Look.accent;
+        animate width { duration: 650ms; easing: ease-out; }
+        animate opacity { duration: 400ms; }
+    }
+}
+
+// How the user's profile would look.
+component Discord inherits Rectangle {
+    // 0 nothing, 1 in games, 2 always.
+    in property <int> choice;
+    property <int> turn;
+    property <int> now: choice == 2 ? mod(turn, 3) : 0;
+    property <bool> shown: choice > 0;
+    height: shown ? 250px : 78px;
+    animate height { duration: 500ms; easing: ease-out-quart; }
+    border-radius: 14px;
+    background: #232428;
+    clip: true;
+    Timer { interval: 2.6s; running: root.choice == 2; triggered => { root.turn += 1; } }
+    Rectangle { x: 16px; y: 16px; width: 46px; height: 46px; border-radius: 23px; background: #3c3a5e; Image { source: @image-url("../../kept-library/ui/ghost/happy.svg"); width: 36px; height: 37px; } }
+    Text { x: 74px; y: 18px; text: @tr("You"); color: #f2f3f5; font-weight: 700; font-size: 15px; }
+    Text { x: 74px; y: 39px; text: @tr("Online"); color: #b5bac1; font-size: 13px; }
+    if root.shown: Rectangle {
+        x: 16px;
+        y: 78px;
+        width: parent.width - 32px;
+        height: 156px;
+        Text { x: 0; y: 0; text: @tr("Playing"); color: #dbdee1; font-size: 12.5px; font-weight: 600; }
+        Rectangle { x: 0; y: 26px; width: 64px; height: 64px; border-radius: 10px; background: Look.back; Image { source: @image-url("../../kept-library/ui/icons/logo.svg"); colorize: Look.accent; width: 40px; height: 40px; } }
+        Text { x: 76px; y: 22px; width: parent.width - 76px; overflow: elide; text: root.now == 0 ? @tr("{} with Kept", "Rocket League") : "Kept"; color: #f2f3f5; font-weight: 700; font-size: 15px; }
+        Text { x: 76px; y: 42px; width: parent.width - 76px; overflow: elide; text: root.now == 0 ? @tr("Keeping the best plays") : root.now == 1 ? @tr("Watching a {} clip", "Rocket League") : @tr("Idle"); color: #dbdee1; font-size: 13px; }
+        Text { x: 76px; y: 59px; width: parent.width - 76px; overflow: elide; text: @tr("No ads, no watermark, no account"); color: #dbdee1; font-size: 13px; }
+        Text { x: 76px; y: 77px; text: @tr("{} elapsed", "12:04"); color: #b5bac1; font-size: 13px; }
+        HorizontalLayout {
+            x: 0;
+            y: 108px;
+            width: 100%;
+            height: 34px;
+            spacing: 8px;
+            for t in [@tr("Download Kept"), @tr("Website")]: Rectangle { horizontal-stretch: 1; preferred-width: 1px; border-radius: 5px; background: #4e5058; Text { text: t; color: #f2f3f5; font-size: 13px; font-weight: 600; } }
+        }
+    }
+}
+
+export component SetupWindow inherits Window {
+    title: "Kept";
+    icon: @image-url("../../kept-library/ui/icons/app.svg");
+    no-frame: true;
+    width: 1040px;
+    height: 660px;
+    background: Look.back;
+    default-font-family: "Kept Sans";
+    default-font-size: 15px;
+
+    // 0 welcome, 1 this PC, 2 clips, 3 voice, 4 key and folder, 5 support, 6 installing.
+    in-out property <int> step;
+    // The version on this PC, if there is one.
+    in property <string> installed;
+    in property <image> scene;
+    // Processor, memory, graphics chip and disk, as they are found.
+    in property <[Part]> pc;
+    in property <bool> pc-done;
+    in property <bool> can-record: true;
+    in property <bool> small;
+    in property <int> advised;
+    in property <Advice> advice;
+    in property <string> fits;
+    in property <string> lines;
+    in property <[int]> sizes: [20, 30, 40, 55];
+    in-out property <int> quality: 1;
+    in property <Voice> voice;
+    in property <string> voice-seconds;
+    in-out property <bool> isolate: true;
+    // The user answered before the advice was ready.
+    in-out property <bool> isolate-chosen;
+    in property <string> key: "F8";
+    in property <string> key-problem;
+    in property <string> folder;
+    in-out property <bool> start: true;
+    in-out property <int> discord;
+    in property <float> progress;
+    in property <int> job;
+    in property <string> problem;
+    in property <bool> ready;
+    property <bool> busy: step == 6 && !ready && problem == "";
+    property <bool> listening;
+
+    // "Choose your language", in each of them. They take turns until one is chosen.
+    in property <[string]> hello;
+    property <int> greeting: root.language;
+    property <bool> greeted: true;
+    property <bool> settled: root.installed != "";
+    Timer { interval: 2.3s; running: root.step == 0 && !root.settled && root.greeted; triggered => { root.greeted = false; } }
+    Timer {
+        interval: 380ms;
+        running: root.step == 0 && !root.settled && !root.greeted;
+        triggered => {
+            root.greeting = mod(root.greeting + 1, root.hello.length);
+            root.greeted = true;
+        }
+    }
+    in property <[string]> languages;
+    in property <int> language;
+    callback choose-language(int);
+    callback go(int);
+    callback update();
+    callback pick-folder();
+    callback press(string, bool, bool, bool, bool) -> bool;
+    callback install();
+    callback open();
+    callback minimize();
+    callback leave();
+
+    property <int> face: step == 1 && !pc-done ? 1 : (step == 6 && problem != "") || (step == 3 && !isolate) || (step == 1 && !can-record) ? 3
+        : step == 6 && !ready ? 2 : step == 4 ? 1 : 0;
+    property <int> faces;
+    changed face => { root.faces += 1; }
+    changed step => { root.listening = false; focus.focus(); }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 400px;
+            background: Look.accent;
+            clip: true;
+            if root.step < 4: Image { width: 100%; height: 100%; source: root.scene; }
+            if root.step == 6: Rectangle {
+                y: parent.height - self.height;
+                height: parent.height * root.progress;
+                background: #7767ec;
+            }
+
+            // A key that is pressed, and the clip that comes out of it.
+            if root.step == 4: Rectangle {
+                property <float> t: mod(animation-tick(), 2.6s) / 2.6s;
+                property <float> down: t > 0.55 && t < 0.78 ? 1 : 0;
+                property <float> out: clamp((t - 0.64) / 0.16, 0, 1);
+                animate down { duration: 110ms; }
+                Rectangle { x: 125px; y: 442px; width: 150px; height: 118px; border-radius: 20px; background: #5a4cc4; }
+                Rectangle {
+                    x: 125px;
+                    y: 422px + parent.down * 15px;
+                    width: 150px;
+                    height: 118px;
+                    border-radius: 20px;
+                    background: #f3f0ff;
+                    Text { text: root.key; color: Look.on-accent; font-size: root.key.character-count > 3 ? 22px : 38px; font-weight: 700; }
+                }
+                Rectangle {
+                    property <float> grown: 0.35 + 0.65 * parent.out * (2 - parent.out);
+                    opacity: parent.t > 0.96 ? (1 - parent.t) / 0.04 : parent.out;
+                    width: 210px * self.grown;
+                    height: 118px * self.grown;
+                    x: 200px - self.width / 2;
+                    y: 158px - self.height / 2 + 190px * (1 - parent.out) * (1 - parent.out);
+                    border-radius: 12px;
+                    background: Look.on-accent;
+                    Image { source: @image-url("../../kept-library/ui/icons/play.svg"); colorize: Look.accent; width: 46px * parent.grown; height: self.width; }
+                    Text { x: parent.width - self.width - 9px; y: parent.height - self.height - 6px; text: "0:30"; color: Look.text; font-size: 12px; font-weight: 600; visible: parent.grown > 0.9; }
+                }
+            }
+
+            ghost := Ghost {
+                changes: root.faces;
+                face: root.face == 0 ? @image-url("../../kept-library/ui/ghost/happy.svg") : root.face == 1 ? @image-url("../../kept-library/ui/ghost/look.svg")
+                    : root.face == 2 ? @image-url("../../kept-library/ui/ghost/sleepy.svg") : @image-url("../../kept-library/ui/ghost/worried.svg");
+                size: root.step == 0 ? 262px : root.step == 2 ? 184px : root.step == 4 ? 156px : root.step == 5 ? 166px : 230px;
+                middle-x: root.step == 1 ? 222px : 200px;
+                middle-y: root.step == 2 ? 480px : root.step == 3 ? 378px : root.step == 4 ? 314px : root.step == 5 ? 150px : root.step == 6 ? 262px : 336px;
+            }
+
+            // The letters of the keys that the scene draws.
+            if root.step == 3: Rectangle {
+                for letter[i] in ["A", "S", "D", "W", "E", "Q"]: Text {
+                    x: 50px + i * 51px;
+                    y: 568px;
+                    width: 45px;
+                    height: 42px;
+                    text: letter;
+                    color: white;
+                    opacity: root.isolate ? 0.5 : 1;
+                    font-size: 16px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            if root.step == 5: Discord { x: 34px; y: 272px; width: 332px; choice: root.discord; }
+            if root.step == 6: Text {
+                y: 528px;
+                width: 100%;
+                horizontal-alignment: center;
+                text: root.ready ? @tr("Ready") : root.problem != "" ? "" : round(root.progress * 100) + "%";
+                color: Look.on-accent;
+                font-size: 54px;
+                font-weight: 700;
+            }
+            Steps { x: 16px; y: 16px; width: parent.width - 32px; count: 7; now: root.step; }
+            if true: WindowMoveArea { }
+        }
+
+        Rectangle {
+            WindowMoveArea { height: 46px; y: 0; }
+            Top { y: 0; can-close: !root.busy; minimize => { root.minimize(); } leave => { root.leave(); } }
+            Rectangle {
+                x: 40px;
+                y: 46px;
+                width: parent.width - 80px;
+                height: parent.height - 46px - 86px;
+
+                Page {
+                    at: 0;
+                    now: root.step;
+                    if root.settled: Title { text: root.installed == "" ? @tr("Keep what just happened.") : @tr("You already have Kept."); }
+                    if !root.settled: Title {
+                        text: root.hello[root.greeting];
+                        opacity: root.greeted ? 1 : 0;
+                        animate opacity { duration: 360ms; easing: ease-in-out; }
+                    }
+                    Quiet {
+                        text: root.installed == "" ? @tr("Kept remembers the last moments of your game, and saves them when you press a key. Let's get it just right for you.")
+                            : @tr("This updates it to the newest version. Your clips and your settings stay as they are.");
+                    }
+                    Rectangle {
+                        height: 6px + 50px * ceil(root.languages.length / 4);
+                        for name[i] in root.languages: Answer {
+                            x: mod(i, 4) * (self.width + 8px);
+                            y: 6px + floor(i / 4) * 50px;
+                            width: (parent.width - 24px) / 4;
+                            height: 42px;
+                            title: name;
+                            chosen: root.language == i;
+                            clicked => {
+                                root.settled = true;
+                                root.choose-language(i);
+                            }
+                        }
+                    }
+                }
+
+                Page {
+                    at: 1;
+                    now: root.step;
+                    Title {
+                        text: !root.pc-done ? @tr("Looking at your PC…") : !root.can-record ? @tr("This PC can't record.")
+                            : root.small ? @tr("Your PC can do it.") : @tr("Your PC has plenty to spare.");
+                    }
+                    Quiet {
+                        text: root.pc-done && !root.can-record ? @tr("Its graphics card cannot make video by itself, and Kept needs that so your games don't slow down. Updating its drivers may help.")
+                            : @tr("So Kept can recommend what suits it best. None of this leaves your PC.");
+                    }
+                    GridLayout {
+                        spacing: 8px;
+                        Row { PartCard { title: @tr("Processor"); part: root.pc[0]; known: root.pc.length > 0; next: root.pc.length == 0; } PartCard { title: @tr("Memory"); part: root.pc[1]; known: root.pc.length > 1; next: root.pc.length == 1; } }
+                        Row { PartCard { title: @tr("Graphics"); part: root.pc[2]; known: root.pc.length > 2; next: root.pc.length == 2; } PartCard { title: @tr("Disk"); part: root.pc[3]; known: root.pc.length > 3; next: root.pc.length == 3; } }
+                    }
+                }
+
+                Page {
+                    at: 2;
+                    now: root.step;
+                    spacing: 9px;
+                    Title { text: @tr("How do you want your clips?"); }
+                    Answer { title: @tr("Featherweight"); text: @tr("The smallest files that still look good"); chosen: root.quality == 0; mark: root.advised == 0 ? @tr("Recommended for your PC") : ""; side: @tr("about {} MB a clip", root.sizes[0]); clicked => { root.quality = 0; } }
+                    Answer { title: @tr("Sweet Spot"); text: @tr("Great quality in small files"); chosen: root.quality == 1; mark: root.advised == 1 ? @tr("Recommended for your PC") : ""; side: @tr("about {} MB a clip", root.sizes[1]); clicked => { root.quality = 1; } }
+                    Answer { title: @tr("Showpiece"); text: @tr("Even sharper, in medium files"); chosen: root.quality == 2; mark: root.advised == 2 ? @tr("Recommended for your PC") : ""; side: @tr("about {} MB a clip", root.sizes[2]); clicked => { root.quality = 2; } }
+                    Answer { title: @tr("No Limits"); text: @tr("The best quality, whatever the size"); chosen: root.quality == 3; mark: root.advised == 3 ? @tr("Recommended for your PC") : ""; side: @tr("about {} MB a clip", root.sizes[3]); clicked => { root.quality = 3; } }
+                    Why {
+                        text: (root.advice == Advice.plenty ? @tr("You have plenty of room, so you can have more quality.")
+                            : root.advice == Advice.little-space ? @tr("You have little room left on the disk, so small files suit you best.")
+                            : root.advice == Advice.small-pc ? @tr("Small files leave more of your PC for the game.")
+                            : @tr("It looks great and takes little room."))
+                            + " " + @tr("About {} clips like this fit. They are made at {} and 60 pictures a second.", root.fits, root.lines);
+                    }
+                }
+
+                Page {
+                    at: 3;
+                    now: root.step;
+                    Title { text: @tr("Just your voice."); }
+                    Line {
+                        title: @tr("Voice isolation");
+                        mark: root.voice == Voice.good ? @tr("We recommend it") : "";
+                        text: @tr("Takes out the keyboard, fans and other noise");
+                        Switch { on: root.isolate; label: @tr("Voice isolation"); toggled => { root.isolate = !root.isolate; root.isolate-chosen = true; } }
+                    }
+                    Why {
+                        text: root.voice == Voice.measuring ? @tr("Trying it on your processor…")
+                            : root.voice == Voice.good ? @tr("Your processor cleans a 30-second clip in about {} seconds, after saving it. It uses nothing while you play.", root.voice-seconds)
+                            : @tr("On your processor each clip would take a long time to clean. Better without it, though you can turn it on.");
+                    }
+                    Quiet { text: @tr("Someone talking near you will still be heard."); }
+                }
+
+                Page {
+                    at: 4;
+                    now: root.step;
+                    spacing: 9px;
+                    Title { text: @tr("One key and it's yours."); }
+                    Line {
+                        title: @tr("Keep the last 30 seconds");
+                        text: root.key-problem != "" ? root.key-problem : root.listening ? @tr("Press the key you want") : @tr("Click the key to change it");
+                        wrong: root.key-problem != "";
+                        cap := FocusScope {
+                            width: max(64px, key.preferred-width + 30px);
+                            height: 40px;
+                            accessible-role: button;
+                            accessible-label: root.key;
+                            accessible-action-default => { root.listening = true; }
+                            key-pressed(e) => {
+                                if (!root.listening) {
+                                    if (e.text == Key.Return || e.text == " ") { root.listening = true; return accept; }
+                                    return reject;
+                                }
+                                if (e.text == Key.Escape || root.press(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { root.listening = false; }
+                                accept
+                            }
+                            focus-changed-event => { if (!self.has-focus) { root.listening = false; } }
+                            Rectangle {
+                                border-radius: 7px;
+                                background: root.listening ? Look.accent : keytouch.has-hover ? Look.raised-more : Look.raised;
+                                border-width: cap.has-focus && !root.listening ? 2px : 0px;
+                                border-color: Look.text;
+                            }
+                            key := Text { text: root.listening ? "…" : root.key; color: root.listening ? Look.on-accent : Look.text; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                            keytouch := TouchArea { mouse-cursor: pointer; clicked => { cap.focus(); root.listening = true; } }
+                        }
+                    }
+                    Line {
+                        title: @tr("Clips folder");
+                        text: root.folder;
+                        Big { text: @tr("Change"); height: 40px; clicked => { root.pick-folder(); } }
+                    }
+                    Line {
+                        title: @tr("Start with Windows");
+                        text: @tr("Quietly, beside the clock");
+                        Switch { on: root.start; label: @tr("Start with Windows"); toggled => { root.start = !root.start; } }
+                    }
+                }
+
+                Page {
+                    at: 5;
+                    now: root.step;
+                    spacing: 9px;
+                    Title { text: "Support Kept!"; }
+                    Quiet { text: @tr("Kept is free and open source. If you like it, you can show it on your Discord profile."); }
+                    Answer { title: @tr("Nothing"); text: @tr("Kept doesn't show on Discord"); chosen: root.discord == 0; clicked => { root.discord = 0; } }
+                    Answer { title: @tr("When I play"); text: @tr("Only during a game, as in “Rocket League with Kept”"); chosen: root.discord == 1; clicked => { root.discord = 1; } }
+                    Answer { title: @tr("Whenever Kept is open"); text: @tr("Also what you do in Kept, such as watching a clip"); chosen: root.discord == 2; clicked => { root.discord = 2; } }
+                }
+
+                Page {
+                    at: 6;
+                    now: root.step;
+                    Title { text: root.ready ? @tr("Kept is up and running.") : root.problem != "" ? @tr("That did not work.") : @tr("Installing Kept…"); }
+                    if root.problem != "": Quiet { text: root.problem; }
+                    if root.problem == "": Jobs { now: root.job; jobs: [@tr("Copying Kept"), @tr("Saving your choices"), @tr("Adding it to the start menu"), @tr("Starting the recorder")]; }
+                    if root.ready: Quiet { text: @tr("It waits beside the clock. Press {} in a game and the last 30 seconds are yours.", root.key); }
+                }
+            }
+
+            HorizontalLayout {
+                x: 40px;
+                y: parent.height - 72px;
+                width: parent.width - 80px;
+                height: 44px;
+                spacing: 10px;
+                if root.step > 0 && root.step < 6: Big { text: @tr("Back"); plain: true; clicked => { root.go(root.step - 1); } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.step == 0 && root.installed != "": Big { text: @tr("Change settings"); clicked => { root.go(1); } }
+                if root.step == 0 && root.installed != "": Big { text: @tr("Update"); main: true; clicked => { root.update(); } }
+                if root.step == 0 && root.installed == "": Big { text: @tr("Start"); main: true; clicked => { root.go(1); } }
+                if root.step == 1 && root.pc-done: Big { text: root.can-record ? @tr("Continue") : @tr("Continue anyway"); main: root.can-record; clicked => { root.go(2); } }
+                if root.step > 1 && root.step < 5: Big { text: @tr("Continue"); main: true; clicked => { root.go(root.step + 1); } }
+                if root.step == 5: Big { text: @tr("Install Kept"); main: true; clicked => { root.install(); } }
+                if root.step == 6 && root.problem != "": Big { text: @tr("Try again"); main: true; clicked => { root.install(); } }
+                if root.step == 6 && root.ready: Big { text: @tr("Open Kept"); main: true; clicked => { root.open(); } }
+            }
+        }
+    }
+
+    // Enter goes on, as in every wizard.
+    focus := FocusScope {
+        width: 0px;
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if (e.text == Key.Return) {
+                if (root.step == 0) { if (root.installed != "") { root.update(); } else { root.go(1); } }
+                else if (root.step == 1) { if (root.pc-done) { root.go(2); } }
+                else if (root.step < 5) { root.go(root.step + 1); }
+                else if (root.step == 5 || root.problem != "") { root.install(); }
+                else if (root.ready) { root.open(); }
+                return accept;
+            }
+            reject
+        }
+    }
+
+}

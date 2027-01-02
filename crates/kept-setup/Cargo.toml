@@ -1,0 +1,46 @@
+[package]
+name = "kept-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Installs Kept, and removes it"
+
+[lib]
+name = "kept_setup"
+
+[[bin]]
+name = "kept-setup"
+path = "src/main.rs"
+
+# Puts Kept's programs inside the installer. Run by scripts/build-installer.ps1.
+[[bin]]
+name = "kept-pack"
+path = "src/bin/pack.rs"
+
+[dependencies]
+flate2 = "1"
+kept-core = { path = "../kept-core" }
+kept-platform = { path = "../kept-platform" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Draws with the processor only, so it looks the same on every PC.
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+tiny-skia = "0.12"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.101"
+features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+slint-build = "1.19"
+
+[dev-dependencies]
+tempfile = "3"

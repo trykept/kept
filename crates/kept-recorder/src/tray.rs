@@ -1,6 +1,7 @@
 //! The icon beside the clock, its menu, messages and the "saved" sound.
 
 use crate::window::{Window, WM_TRAY};
+use kept_core::highlights::Kind;
 use kept_core::tr;
 use windows::core::{Result, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{E_FAIL, POINT};
@@ -10,7 +11,32 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const ICON: &[u8] = include_bytes!("../assets/tray.ico");
-const CHIME: &[u8] = include_bytes!("../assets/saved.wav");
+
+/// Each has a sound of its own, to be told apart without looking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sound {
+    Clip,
+    Play(Kind),
+    Picture,
+    Start,
+    Stop,
+    Ready,
+}
+
+impl Sound {
+    fn bytes(self) -> &'static [u8] {
+        match self {
+            Self::Clip => include_bytes!("../assets/saved.wav"),
+            Self::Play(Kind::Support) => include_bytes!("../assets/support.wav"),
+            Self::Play(Kind::Score) => include_bytes!("../assets/score.wav"),
+            Self::Play(Kind::Special) => include_bytes!("../assets/special.wav"),
+            Self::Picture => include_bytes!("../assets/picture.wav"),
+            Self::Start => include_bytes!("../assets/start.wav"),
+            Self::Stop => include_bytes!("../assets/stop.wav"),
+            Self::Ready => include_bytes!("../assets/ready.wav"),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
@@ -66,11 +92,11 @@ fn put(field: &mut [u16], text: &str) {
     }
 }
 
-fn load_icon() -> Result<HICON> {
+/// Kept's icon, about this many pixels wide.
+pub fn icon(want: i32) -> Result<HICON> {
     let bytes2 = |at: usize| ICON[at..at + 2].try_into().map_or(0, u16::from_le_bytes);
     let bytes4 = |at: usize| ICON[at..at + 4].try_into().map_or(0, u32::from_le_bytes) as usize;
     unsafe {
-        let want = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
         let entries = (0..usize::from(bytes2(4))).map(|n| 6 + 16 * n);
         // The first image at least as large as needed. Sizes go up, and 0 means 256.
         let fits = |e: &usize| ICON[*e] == 0 || i32::from(ICON[*e]) >= want;
@@ -88,7 +114,7 @@ impl Tray {
             uID: 1,
             uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
             uCallbackMessage: WM_TRAY,
-            hIcon: load_icon()?,
+            hIcon: icon(unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) })?,
             ..Default::default()
         };
         put(&mut data.szTip, tip);
@@ -132,32 +158,21 @@ impl Tray {
             // Windows would show a single & as an underline.
             let _ = AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, &HSTRING::from(m.status.replace('&', "&&")));
             line();
-            add(Choice::Open, tr!("Open Kept", "Abrir Kept"), MF_ENABLED);
-            add(
-                Choice::Save,
-                tr!("Save clip", "Guardar clip"),
-                if m.can_save { MF_ENABLED } else { MF_GRAYED },
-            );
-            let long = if m.long {
-                tr!("Stop the long recording", "Parar la grabación larga")
-            } else {
-                tr!("Start a long recording", "Empezar una grabación larga")
-            };
+            add(Choice::Open, tr!("Open Kept"), MF_ENABLED);
+            add(Choice::Save, tr!("Save clip"), if m.can_save { MF_ENABLED } else { MF_GRAYED });
+            let long = if m.long { tr!("Stop the long recording") } else { tr!("Start a long recording") };
             add(Choice::Long, long, if m.can_save || m.long { MF_ENABLED } else { MF_GRAYED });
-            let desktop = if m.desktop {
-                tr!("Stop recording the desktop", "Dejar de grabar el escritorio")
-            } else {
-                tr!("Record the desktop", "Grabar el escritorio")
-            };
+            let desktop =
+                if m.desktop { tr!("Stop recording the desktop") } else { tr!("Record the desktop") };
             add(Choice::Desktop, desktop, MF_ENABLED);
-            add(Choice::Screenshot, tr!("Take a screenshot", "Hacer una captura"), MF_ENABLED);
+            add(Choice::Screenshot, tr!("Take a screenshot"), MF_ENABLED);
             line();
-            add(Choice::OpenClips, tr!("Open clips folder", "Abrir carpeta de clips"), MF_ENABLED);
-            add(Choice::OpenSettings, tr!("Open settings file", "Abrir archivo de ajustes"), MF_ENABLED);
+            add(Choice::OpenClips, tr!("Open clips folder"), MF_ENABLED);
+            add(Choice::OpenSettings, tr!("Open settings file"), MF_ENABLED);
             let check = if m.starts_with_windows { MF_CHECKED } else { MF_UNCHECKED };
-            add(Choice::StartWithWindows, tr!("Start with Windows", "Iniciar con Windows"), check);
+            add(Choice::StartWithWindows, tr!("Start with Windows"), check);
             line();
-            add(Choice::Quit, tr!("Quit", "Salir"), MF_ENABLED);
+            add(Choice::Quit, tr!("Quit"), MF_ENABLED);
             let mut at = POINT::default();
             let _ = GetCursorPos(&mut at);
             // Without this the menu would not close when the user clicks elsewhere.
@@ -169,12 +184,12 @@ impl Tray {
         }
     }
 
-    pub fn play_saved(&self) {
+    pub fn play(&self, sound: Sound) {
         // Tests run with a folder of their own, and nobody wants to hear them.
         if std::env::var_os("KEPT_DATA").is_some() {
             return;
         }
-        let sound = PCWSTR(CHIME.as_ptr().cast());
+        let sound = PCWSTR(sound.bytes().as_ptr().cast());
         let _ = unsafe { PlaySoundW(sound, None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
     }
 }

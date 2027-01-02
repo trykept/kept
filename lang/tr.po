@@ -1,0 +1,1423 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+# Kept's window
+
+msgid "As recorded"
+msgstr "Kaydedildiği gibi"
+
+msgid "Only the game"
+msgstr "Yalnızca oyun"
+
+msgid "Game and voice chat"
+msgstr "Oyun ve sesli sohbet"
+
+msgid "Everything"
+msgstr "Her şey"
+
+msgid "Microphone"
+msgstr "Mikrofon"
+
+msgid "Other apps"
+msgstr "Diğer uygulamalar"
+
+msgid "All system sound"
+msgstr "Tüm sistem sesi"
+
+msgid "Volume of {}"
+msgstr "{} ses düzeyi"
+
+msgid "Listen only to {}"
+msgstr "Yalnızca {} dinle"
+
+msgid "Mute {}"
+msgstr "{} sesini kapat"
+
+msgid "Unmute {}"
+msgstr "{} sesini aç"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "This clip has no separate app sounds."
+msgstr "Bu klipte uygulamaların ayrı sesleri yok."
+
+msgid "End of the clip"
+msgstr "Klibin sonu"
+
+msgid "Start of the clip"
+msgstr "Klibin başı"
+
+msgid "Sound"
+msgstr "Ses"
+
+msgid "Choose what is heard"
+msgstr "Nelerin duyulacağını seç"
+
+msgid "Forget {}"
+msgstr "Unut: {}"
+
+msgid "Save these sounds as a choice"
+msgstr "Bu sesleri seçenek olarak kaydet"
+
+msgid "Share"
+msgstr "Paylaş"
+
+msgid "Save as a new clip"
+msgstr "Yeni klip olarak kaydet"
+
+msgid "Details"
+msgstr "Ayrıntılar"
+
+msgid "Name"
+msgstr "Ad"
+
+msgid "Change the name"
+msgstr "Adı değiştir"
+
+msgid "Favorite"
+msgstr "Favori"
+
+msgid "Game"
+msgstr "Oyun"
+
+msgid "Recorded"
+msgstr "Kayıt zamanı"
+
+msgid "Quality"
+msgstr "Kalite"
+
+msgid "Size"
+msgstr "Boyut"
+
+msgid "Shared"
+msgstr "Paylaşıldı"
+
+msgid "Not shared yet"
+msgstr "Henüz paylaşılmadı"
+
+msgid "Copied for Discord, {}"
+msgstr "Discord için kopyalandı, {}"
+
+msgid "Show in folder"
+msgstr "Klasörde göster"
+
+msgid "Make smaller"
+msgstr "Küçült"
+
+msgid "Delete clip"
+msgstr "Klibi sil"
+
+msgid "Back"
+msgstr "Geri"
+
+msgid "No Nitro needed"
+msgstr "Nitro gerekmez"
+
+msgid "File"
+msgstr "Dosya"
+
+msgid "Full quality"
+msgstr "Tam kalite"
+
+msgid "Drag this into your chat"
+msgstr "Bunu sohbetine sürükle"
+
+msgid "Making a copy that fits"
+msgstr "Sığacak bir kopya hazırlanıyor"
+
+msgid "{}. It fits the 20 MB limit."
+msgstr "{}. 20 MB sınırına sığıyor."
+
+msgid "Copied"
+msgstr "Kopyalandı"
+
+msgid "Copy clip"
+msgstr "Klibi kopyala"
+
+msgid "Then press Ctrl+V in Discord."
+msgstr "Sonra Discord'da Ctrl+V'ye bas."
+
+msgid "This is too long for Discord's 20 MB limit. Keep a shorter part, and the copy is made by itself."
+msgstr "Discord'un 20 MB sınırı için çok uzun. Daha kısa bir bölüm bırak, kopya kendiliğinden hazırlanır."
+
+msgid "The copy could not be made."
+msgstr "Kopya hazırlanamadı."
+
+msgid "Try again"
+msgstr "Tekrar dene"
+
+msgid "Saves the part you keep, with the sounds you chose, in the same quality."
+msgstr "Bıraktığın bölümü, seçtiğin seslerle ve aynı kalitede kaydeder."
+
+msgid "Save file"
+msgstr "Dosyayı kaydet"
+
+msgid "Clips"
+msgstr "Klipler"
+
+msgid "Save changes"
+msgstr "Değişiklikleri kaydet"
+
+msgid "Pause"
+msgstr "Duraklat"
+
+msgid "Play"
+msgstr "Oynat"
+
+msgid "Start clip here"
+msgstr "Klibi burada başlat"
+
+msgid "End clip here"
+msgstr "Klibi burada bitir"
+
+msgid "Save picture"
+msgstr "Resmi kaydet"
+
+msgid "You hear only part of it"
+msgstr "Yalnızca bir kısmını duyuyorsun"
+
+msgid "Keeping {} s"
+msgstr "{} sn kalıyor"
+
+msgid "Saving the new sound"
+msgstr "Yeni ses kaydediliyor"
+
+msgid "Saving the file"
+msgstr "Dosya kaydediliyor"
+
+msgid "Saving the new clip"
+msgstr "Yeni klip kaydediliyor"
+
+msgid "Making the clip smaller"
+msgstr "Klip küçültülüyor"
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Favorites"
+msgstr "Favoriler"
+
+msgid "Pictures"
+msgstr "Resimler"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "All games"
+msgstr "Tüm oyunlar"
+
+msgid "Newest"
+msgstr "En yeni"
+
+msgid "Oldest"
+msgstr "En eski"
+
+msgid "Biggest"
+msgstr "En büyük"
+
+msgid "Order"
+msgstr "Sırala"
+
+msgid "used by Kept"
+msgstr "Kept kullanıyor"
+
+msgid "free"
+msgstr "boş"
+
+msgid "Long recordings"
+msgstr "Uzun kayıtlar"
+
+msgid "Saved files"
+msgstr "Kaydedilen dosyalar"
+
+msgid "Drive {}"
+msgstr "Sürücü {}"
+
+msgid "of {}"
+msgstr "/ {}"
+
+msgid "Show biggest first"
+msgstr "Önce en büyükleri göster"
+
+msgid "Open folder"
+msgstr "Klasörü aç"
+
+msgid "Search"
+msgstr "Ara"
+
+msgid "{} apps"
+msgstr "{} uygulama"
+
+msgid "Copy for Discord"
+msgstr "Discord için kopyala"
+
+msgid "Making a copy, {}%"
+msgstr "Kopya hazırlanıyor, %{}"
+
+msgid "1 clip"
+msgstr "1 klip"
+
+msgid "{} clips"
+msgstr "{} klip"
+
+msgid "No clips yet"
+msgstr "Henüz klip yok"
+
+msgid "No favorites yet"
+msgstr "Henüz favori yok"
+
+msgid "No clips match"
+msgstr "Eşleşen klip yok"
+
+msgid "Open a game. When something good happens, press"
+msgstr "Bir oyun aç. Güzel bir şey olduğunda şuna bas:"
+
+msgid "and the last {} seconds will be here."
+msgstr "ve son {} saniye burada olacak."
+
+msgid "Saved"
+msgstr "Kaydedildi"
+
+msgid "File saved, ready to share"
+msgstr "Dosya kaydedildi, paylaşmaya hazır"
+
+msgid "Copied. Press Ctrl+V in Discord."
+msgstr "Kopyalandı. Discord'da Ctrl+V'ye bas."
+
+msgid "This is too long for Discord's 20 MB limit. Open it and keep a shorter part."
+msgstr "Discord'un 20 MB sınırı için çok uzun. Aç ve daha kısa bir bölüm bırak."
+
+msgid "Saved as a new clip"
+msgstr "Yeni klip olarak kaydedildi"
+
+msgid "Picture saved"
+msgstr "Resim kaydedildi"
+
+msgid "Now smaller: {}. The original is in the Recycle Bin."
+msgstr "Artık daha küçük: {}. Orijinali Geri Dönüşüm Kutusu'nda."
+
+msgid "This clip is already about as small as that quality allows."
+msgstr "Bu klip zaten bu kalitenin izin verdiği kadar küçük."
+
+msgid "Moved to the Recycle Bin"
+msgstr "Geri Dönüşüm Kutusu'na taşındı"
+
+msgid "The settings file has a mistake. Fix it before changing anything here."
+msgstr "Ayar dosyasında bir hata var. Burada bir şey değiştirmeden önce onu düzelt."
+
+msgid "Favorites and titles could not be read. The old file was kept as library.broken.json."
+msgstr "Favoriler ve başlıklar okunamadı. Eski dosya library.broken.json olarak saklandı."
+
+msgid "This clip cannot be opened: {}"
+msgstr "Bu klip açılamıyor: {}"
+
+msgid "That did not work: {}"
+msgstr "Olmadı: {}"
+
+msgid "Close"
+msgstr "Kapat"
+
+msgid "Make this clip smaller"
+msgstr "Bu klibi küçült"
+
+msgid "The original goes to the Recycle Bin."
+msgstr "Orijinali Geri Dönüşüm Kutusu'na gider."
+
+msgid "Do you want clips of your plays in Rocket League?"
+msgstr "Rocket League'deki oyunlarının kliplerini ister misin?"
+
+msgid "Kept saves your best plays by itself. Only what you do counts, not your teammates."
+msgstr "Kept en iyi hareketlerini kendiliğinden kaydeder. Yalnızca senin yaptıkların sayılır, takım arkadaşlarınınkiler değil."
+
+msgid "Kept will change one line in a Rocket League settings file, which is the game's official way to tell other programs about your plays. If you turn this off, the line goes back. You can change all this in Settings."
+msgstr "Kept, Rocket League'in bir ayar dosyasında bir satırı değiştirecek. Bu, oyunun hareketlerini diğer programlara bildirmesinin resmi yolu. Bunu kapatırsan satır eski haline döner. Hepsini ayarlardan değiştirebilirsin."
+
+msgid "No, thanks"
+msgstr "Hayır, teşekkürler"
+
+msgid "Turn on"
+msgstr "Aç"
+
+msgid "Delete this clip?"
+msgstr "Bu klip silinsin mi?"
+
+msgid "It goes to the Recycle Bin, so you can still get it back."
+msgstr "Geri Dönüşüm Kutusu'na gider, yani geri alabilirsin."
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Save your changes?"
+msgstr "Değişiklikler kaydedilsin mi?"
+
+msgid "Don't save"
+msgstr "Kaydetme"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "You can use it in any other clip with one click."
+msgstr "Bunu başka her klipte tek tıkla kullanabilirsin."
+
+msgid "Minimize"
+msgstr "Simge durumuna küçült"
+
+msgid "Maximize"
+msgstr "Ekranı kapla"
+
+msgid "Recommended"
+msgstr "Önerilen"
+
+msgid "about {} MB for 30 s"
+msgstr "30 sn için yaklaşık {} MB"
+
+msgid "Featherweight"
+msgstr "Tüy Siklet"
+
+msgid "Sweet Spot"
+msgstr "Tam Kıvamında"
+
+msgid "Showpiece"
+msgstr "Gösterişli"
+
+msgid "No Limits"
+msgstr "Sınırsız"
+
+msgid "Custom"
+msgstr "Özel"
+
+msgid "The smallest files that still look good"
+msgstr "Hâlâ güzel görünen en küçük dosyalar"
+
+msgid "Great quality in small files"
+msgstr "Küçük dosyalarda harika kalite"
+
+msgid "Even sharper, in medium files"
+msgstr "Daha da net, orta boy dosyalarda"
+
+msgid "The best quality, whatever the size"
+msgstr "Boyutu ne olursa olsun en iyi kalite"
+
+msgid "Change the key {}"
+msgstr "{} tuşunu değiştir"
+
+msgid "Press a key"
+msgstr "Bir tuşa bas"
+
+msgid "Choose a key"
+msgstr "Bir tuş seç"
+
+msgid "Turn off this key"
+msgstr "Bu tuşu kapat"
+
+msgid "Remove {}"
+msgstr "Kaldır: {}"
+
+msgid "Goals"
+msgstr "Goller"
+
+msgid "Hat tricks and overtime goals say so on the clip."
+msgstr "Hat-trick'ler ve uzatma golleri klipte belirtilir."
+
+msgid "Saves"
+msgstr "Kurtarışlar"
+
+msgid "Assists"
+msgstr "Asistler"
+
+msgid "Demolitions"
+msgstr "İmhalar"
+
+msgid "Kept saves your best plays by itself, with the reason on each clip. You don't press anything."
+msgstr "Kept en iyi hareketlerini, nedenini her klibe yazarak kendiliğinden kaydeder. Hiçbir şeye basmazsın."
+
+msgid "If the game is open, close it and open it again."
+msgstr "Oyun açıksa kapatıp yeniden aç."
+
+msgid "Goals, saves, assists and demolitions."
+msgstr "Goller, kurtarışlar, asistler ve imhalar."
+
+msgid "See it"
+msgstr "Gör"
+
+msgid "Looking for a newer version…"
+msgstr "Daha yeni bir sürüm aranıyor…"
+
+msgid "You have the newest version."
+msgstr "En yeni sürüm sende."
+
+msgid "Version {} is out."
+msgstr "{} sürümü çıktı."
+
+msgid "Getting version {}. Kept will close and open again by itself."
+msgstr "{} sürümü indiriliyor. Kept kendiliğinden kapanıp yeniden açılacak."
+
+msgid "GitHub could not be reached. Try again in a while."
+msgstr "GitHub'a ulaşılamadı. Biraz sonra tekrar dene."
+
+msgid "Free and open source, for everyone."
+msgstr "Herkes için ücretsiz ve açık kaynak."
+
+msgid "Update now"
+msgstr "Şimdi güncelle"
+
+msgid "Check for updates"
+msgstr "Güncellemeleri denetle"
+
+msgid "Website"
+msgstr "Web sitesi"
+
+msgid "Source code"
+msgstr "Kaynak kodu"
+
+msgid "Report a problem"
+msgstr "Sorun bildir"
+
+msgid "Licenses"
+msgstr "Lisanslar"
+
+msgid "What Kept is made of"
+msgstr "Kept nelerden yapıldı"
+
+msgid "Almost all of it is Rust, a language for fast programs that use little memory."
+msgstr "Neredeyse tamamı Rust: az bellek kullanan hızlı programlar için bir dil."
+
+msgid "Recorder"
+msgstr "Kaydedici"
+
+msgid "This window"
+msgstr "Bu pencere"
+
+msgid "Voice isolation"
+msgstr "Ses yalıtımı"
+
+msgid "Installer"
+msgstr "Yükleyici"
+
+msgid "Thank you"
+msgstr "Teşekkürler"
+
+msgid "Kept stands on the work of people who share theirs."
+msgstr "Kept, emeğini paylaşan insanların işleri üzerinde duruyor."
+
+msgid "Draws every window of Kept."
+msgstr "Kept'in tüm pencerelerini çizer."
+
+msgid "The model that takes the noise out of your microphone."
+msgstr "Mikrofonundaki gürültüyü gideren model."
+
+msgid "Runs that model on your PC, without the internet."
+msgstr "Bu modeli bilgisayarında, internet olmadan çalıştırır."
+
+msgid "Most of the icons."
+msgstr "Simgelerin çoğu."
+
+msgid "And to everyone who tries Kept, reports a problem or improves a translation."
+msgstr "Ve Kept'i deneyen, sorun bildiren ya da bir çeviriyi iyileştiren herkese."
+
+msgid "Recording"
+msgstr "Kayıt"
+
+msgid "Clip keys"
+msgstr "Klip tuşları"
+
+msgid "Play clips"
+msgstr "Hareket klipleri"
+
+msgid "Each game"
+msgstr "Her oyun"
+
+msgid "Storage"
+msgstr "Depolama"
+
+msgid "Clips folder"
+msgstr "Klip klasörü"
+
+msgid "App"
+msgstr "Uygulama"
+
+msgid "General"
+msgstr "Genel"
+
+msgid "About Kept"
+msgstr "Kept hakkında"
+
+msgid "The settings file has a mistake"
+msgstr "Ayar dosyasında bir hata var"
+
+msgid "Nothing here can change until it is fixed."
+msgstr "Düzeltilene kadar burada hiçbir şey değiştirilemez."
+
+msgid "Open the file"
+msgstr "Dosyayı aç"
+
+msgid "Keys that keep a clip"
+msgstr "Klip saklayan tuşlar"
+
+msgid "Press one in a game to keep what just happened. Each key can keep a different length."
+msgstr "Az önce olanı saklamak için oyunda birine bas. Her tuş farklı bir süre saklayabilir."
+
+msgid "Keep a clip"
+msgstr "Klip sakla"
+
+msgid "Clip length"
+msgstr "Klip süresi"
+
+msgid "Add a key"
+msgstr "Tuş ekle"
+
+msgid "Other keys"
+msgstr "Diğer tuşlar"
+
+msgid "Long recording"
+msgstr "Uzun kayıt"
+
+msgid "Press once to start recording the whole game, and again to stop."
+msgstr "Tüm oyunu kaydetmek için bir kez, durdurmak için bir kez daha bas."
+
+msgid "Record the desktop"
+msgstr "Masaüstünü kaydet"
+
+msgid "Press once to start and again to stop. Works without a game."
+msgstr "Başlatmak için bir kez, durdurmak için bir kez daha bas. Oyun olmadan da çalışır."
+
+msgid "Screenshot"
+msgstr "Ekran görüntüsü"
+
+msgid "Of the game, or of the whole screen when there is no game."
+msgstr "Oyunun ya da oyun yoksa tüm ekranın."
+
+msgid "Keep recording after the key"
+msgstr "Tuştan sonra kayda devam et"
+
+msgid "Adds a little of what happens next to the end of the clip."
+msgstr "Klibin sonuna, ardından olanlardan biraz ekler."
+
+msgid "Record games"
+msgstr "Oyunları kaydet"
+
+msgid "Kept holds the last moments of your game, and saves them when you press the key or something good happens."
+msgstr "Kept oyununun son anlarını aklında tutar ve tuşa bastığında ya da güzel bir şey olduğunda kaydeder."
+
+msgid "Record the screen when there is no game"
+msgstr "Oyun yokken ekranı kaydet"
+
+msgid "Lets the key work on the desktop too. Uses a little more of your PC all the time."
+msgstr "Tuş masaüstünde de çalışır. Bilgisayarını sürekli biraz daha fazla kullanır."
+
+msgid "Messages over the game"
+msgstr "Oyun üzerinde mesajlar"
+
+msgid "A small one for each clip, screenshot and recording. They are never in your clips, and nothing is put into the game."
+msgstr "Her klip, ekran görüntüsü ve kayıt için küçük bir mesaj. Kliplerinde asla görünmezler ve oyuna hiçbir şey eklenmez."
+
+msgid "Sounds"
+msgstr "Sesler"
+
+msgid "They also play where messages cannot be shown, such as some full screen games."
+msgstr "Bazı tam ekran oyunlar gibi mesajların gösterilemediği yerlerde de duyulurlar."
+
+msgid "Games Kept does not find"
+msgstr "Kept'in bulamadığı oyunlar"
+
+msgid "Games from Steam and other stores are found by themselves. Add any other here."
+msgstr "Steam ve diğer mağazaların oyunları kendiliğinden bulunur. Diğerlerini buraya ekle."
+
+msgid "Add a game"
+msgstr "Oyun ekle"
+
+msgid "Recording quality"
+msgstr "Kayıt kalitesi"
+
+msgid "For new clips. Every choice plays on any phone, computer or website."
+msgstr "Yeni klipler için. Her seçenek her telefonda, bilgisayarda ve sitede oynar."
+
+msgid "By hand"
+msgstr "Elle"
+
+msgid "You can leave these as they are."
+msgstr "Bunları olduğu gibi bırakabilirsin."
+
+msgid "Picture size"
+msgstr "Görüntü boyutu"
+
+msgid "Smaller games and screens keep their own size."
+msgstr "Daha küçük oyunlar ve ekranlar kendi boyutunu korur."
+
+msgid "Pictures per second"
+msgstr "Saniyedeki kare sayısı"
+
+msgid "Fixed bitrate"
+msgstr "Sabit bit hızı"
+
+msgid "Replaces the four choices above. Choose one of them to go back."
+msgstr "Yukarıdaki dört seçeneğin yerine geçer. Geri dönmek için birini seç."
+
+msgid "Record the microphone"
+msgstr "Mikrofonu kaydet"
+
+msgid "On its own track, so you can turn it off in any clip later."
+msgstr "Kendi kanalında, böylece sonradan her klipte kapatabilirsin."
+
+msgid "Takes the keyboard, fans and other noise out of your voice. Clips are cleaned just after they are saved, on this PC."
+msgstr "Sesinden klavyeyi, fanları ve diğer gürültüleri çıkarır. Klipler kaydedildikten hemen sonra bu bilgisayarda temizlenir."
+
+msgid "Same voice in both ears"
+msgstr "İki kulakta aynı ses"
+
+msgid "Turn this off only for a stereo microphone."
+msgstr "Bunu yalnızca stereo mikrofonda kapat."
+
+msgid "Voice chat apps"
+msgstr "Sesli sohbet uygulamaları"
+
+msgid "Heard in new clips together with the game. Other apps are recorded too, but start turned off."
+msgstr "Yeni kliplerde oyunla birlikte duyulur. Diğer uygulamalar da kaydedilir ama kapalı başlar."
+
+msgid "Add an app"
+msgstr "Uygulama ekle"
+
+msgid "Apps that are never recorded"
+msgstr "Asla kaydedilmeyen uygulamalar"
+
+msgid "Their sound never reaches a clip, not even on a track of its own."
+msgstr "Sesleri hiçbir klibe girmez, ayrı bir kanala bile."
+
+msgid "Games appear here once they have a clip. The length is for your first key."
+msgstr "Oyunlar, bir klipleri olunca burada görünür. Süre ilk tuşun içindir."
+
+msgid "Record {}"
+msgstr "Kaydet: {}"
+
+msgid "Where clips are saved"
+msgstr "Kliplerin kaydedildiği yer"
+
+msgid "Change"
+msgstr "Değiştir"
+
+msgid "Clips take up {}. Clips you already have stay where they are when you change the folder."
+msgstr "Klipler {} yer kaplıyor. Klasörü değiştirirsen var olan klipler yerinde kalır."
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Kept on your Discord profile"
+msgstr "Discord profilinde Kept"
+
+msgid "A way to support Kept. “Always” also shows what you do in Kept, such as watching a clip."
+msgstr "Kept'e destek olmanın bir yolu. “Her zaman”, klip izlemek gibi Kept'te ne yaptığını da gösterir."
+
+msgid "Nothing"
+msgstr "Hiçbir şey"
+
+msgid "When I play"
+msgstr "Oynarken"
+
+msgid "Always"
+msgstr "Her zaman"
+
+msgid "Start with Windows"
+msgstr "Windows ile başlat"
+
+msgid "The recorder starts quietly beside the clock."
+msgstr "Kaydedici saatin yanında sessizce başlar."
+
+msgid "Update by itself"
+msgstr "Kendiliğinden güncelle"
+
+msgid "You have version {}. Once a day Kept looks on GitHub for a newer one, and installs it when you are not playing."
+msgstr "Sürümün: {}. Kept günde bir kez GitHub'da daha yenisini arar ve oynamadığın sırada yükler."
+
+msgid "Settings file"
+msgstr "Ayar dosyası"
+
+msgid "For changing everything by hand."
+msgstr "Her şeyi elle değiştirmek için."
+
+msgid "Recording {}"
+msgstr "Kaydediliyor: {}"
+
+msgid "Starting {}"
+msgstr "Başlatılıyor: {}"
+
+msgid "Cannot record {}"
+msgstr "Kaydedilemiyor: {}"
+
+msgid "Waiting for a game"
+msgstr "Oyun bekleniyor"
+
+msgid "Recording is off"
+msgstr "Kayıt kapalı"
+
+msgid "Recorder stopped"
+msgstr "Kaydedici durdu"
+
+msgid "Start it"
+msgstr "Başlat"
+
+msgid "Clip {} s"
+msgstr "Klip {} sn"
+
+msgid "Record desktop"
+msgstr "Masaüstünü kaydet"
+
+# The installer and the uninstaller
+
+msgid "Is something wrong?"
+msgstr "Bir sorun mu var?"
+
+msgid "Tell us on GitHub. That's how we can fix it, for you and for everyone."
+msgstr "GitHub'da bize anlat. Böylece senin için ve herkes için düzeltebiliriz."
+
+msgid "Open the page with the button below"
+msgstr "Aşağıdaki düğmeyle sayfayı aç"
+
+msgid "Choose “Report a problem”"
+msgstr "“Report a problem” seçeneğini seç"
+
+msgid "Write what happened, and press “Create”"
+msgstr "Ne olduğunu yaz ve “Create” düğmesine bas"
+
+msgid "Report it on GitHub"
+msgstr "GitHub'da bildir"
+
+msgid "Are you leaving already?"
+msgstr "Şimdiden gidiyor musun?"
+
+msgid "You choose what goes with Kept."
+msgstr "Kept ile birlikte nelerin gideceğini sen seçersin."
+
+msgid "Delete my clips and screenshots"
+msgstr "Kliplerimi ve ekran görüntülerimi sil"
+
+msgid "Counting them…"
+msgstr "Sayılıyor…"
+
+msgid "There are none"
+msgstr "Hiç yok"
+
+msgid "Clips: {0}. Screenshots: {1}. In all, {2}. They go to the Recycle Bin."
+msgstr "Klip: {0}. Ekran görüntüsü: {1}. Toplam {2}. Geri Dönüşüm Kutusu'na giderler."
+
+msgid "Delete my data"
+msgstr "Verilerimi sil"
+
+msgid "Your settings, favorites and clip titles"
+msgstr "Ayarların, favorilerin ve klip başlıkların"
+
+msgid "Your clips stay in {}"
+msgstr "Kliplerin şurada kalır: {}"
+
+msgid "See you soon."
+msgstr "Görüşmek üzere."
+
+msgid "That did not work."
+msgstr "Olmadı."
+
+msgid "Removing Kept…"
+msgstr "Kept kaldırılıyor…"
+
+msgid "Closing Kept"
+msgstr "Kept kapatılıyor"
+
+msgid "Moving your clips to the Recycle Bin"
+msgstr "Kliplerin Geri Dönüşüm Kutusu'na taşınıyor"
+
+msgid "Keeping your clips safe"
+msgstr "Kliplerin güvende tutuluyor"
+
+msgid "Removing the program"
+msgstr "Program kaldırılıyor"
+
+msgid "Kept is gone, but {} files could not be deleted. They are still in {}"
+msgstr "Kept kaldırıldı ama {} dosya silinemedi. Hâlâ şuradalar: {}"
+
+msgid "Kept is gone. Your clips are still in {}"
+msgstr "Kept kaldırıldı. Kliplerin hâlâ şurada: {}"
+
+msgid "Kept is gone. Thanks for trying it."
+msgstr "Kept kaldırıldı. Denediğin için teşekkürler."
+
+msgid "Keep Kept"
+msgstr "Kept kalsın"
+
+msgid "Uninstall anyway"
+msgstr "Yine de kaldır"
+
+msgid "Uninstall and delete clips"
+msgstr "Kaldır ve klipleri sil"
+
+msgid "Uninstall"
+msgstr "Kaldır"
+
+msgid "Open my clips"
+msgstr "Kliplerimi aç"
+
+msgid "You"
+msgstr "Sen"
+
+msgid "Online"
+msgstr "Çevrimiçi"
+
+msgid "Playing"
+msgstr "Oynuyor"
+
+msgid "{} with Kept"
+msgstr "Kept ile {}"
+
+msgid "Keeping the best plays"
+msgstr "En iyi hareketleri saklıyor"
+
+msgid "Watching a {} clip"
+msgstr "{} klibi izliyor"
+
+msgid "Idle"
+msgstr "Boşta"
+
+msgid "No ads, no watermark, no account"
+msgstr "Reklam yok, filigran yok, hesap yok"
+
+msgid "{} elapsed"
+msgstr "{} geçti"
+
+msgid "Download Kept"
+msgstr "Kept'i indir"
+
+msgid "Ready"
+msgstr "Hazır"
+
+msgid "Keep what just happened."
+msgstr "Az önce olanı sakla."
+
+msgid "You already have Kept."
+msgstr "Kept zaten sende var."
+
+msgid "Kept remembers the last moments of your game, and saves them when you press a key. Let's get it just right for you."
+msgstr "Kept oyununun son anlarını aklında tutar ve bir tuşa bastığında kaydeder. Onu sana göre ayarlayalım."
+
+msgid "This updates it to the newest version. Your clips and your settings stay as they are."
+msgstr "Bu, onu en yeni sürüme günceller. Kliplerin ve ayarların olduğu gibi kalır."
+
+msgid "Looking at your PC…"
+msgstr "Bilgisayarına bakılıyor…"
+
+msgid "This PC can't record."
+msgstr "Bu bilgisayar kayıt yapamıyor."
+
+msgid "Your PC can do it."
+msgstr "Bilgisayarın bunu yapabilir."
+
+msgid "Your PC has plenty to spare."
+msgstr "Bilgisayarın fazlasıyla yeterli."
+
+msgid "Its graphics card cannot make video by itself, and Kept needs that so your games don't slow down. Updating its drivers may help."
+msgstr "Ekran kartı videoyu kendi başına oluşturamıyor; oyunların yavaşlamaması için Kept'in buna ihtiyacı var. Sürücülerini güncellemek işe yarayabilir."
+
+msgid "So Kept can recommend what suits it best. None of this leaves your PC."
+msgstr "Böylece Kept ona en uygun olanı önerebilir. Bunların hiçbiri bilgisayarından çıkmaz."
+
+msgid "Processor"
+msgstr "İşlemci"
+
+msgid "Memory"
+msgstr "Bellek"
+
+msgid "Graphics"
+msgstr "Ekran kartı"
+
+msgid "Disk"
+msgstr "Disk"
+
+msgid "How do you want your clips?"
+msgstr "Kliplerin nasıl olsun?"
+
+msgid "Recommended for your PC"
+msgstr "Bilgisayarın için önerilen"
+
+msgid "about {} MB a clip"
+msgstr "klip başına yaklaşık {} MB"
+
+msgid "You have plenty of room, so you can have more quality."
+msgstr "Bolca yerin var, daha yüksek kalite seçebilirsin."
+
+msgid "You have little room left on the disk, so small files suit you best."
+msgstr "Diskte az yer kalmış, sana en uygunu küçük dosyalar."
+
+msgid "Small files leave more of your PC for the game."
+msgstr "Küçük dosyalar bilgisayarının daha çoğunu oyuna bırakır."
+
+msgid "It looks great and takes little room."
+msgstr "Harika görünür ve az yer kaplar."
+
+msgid "About {} clips like this fit. They are made at {} and 60 pictures a second."
+msgstr "Böyle yaklaşık {} klip sığar. {} ve saniyede 60 kare olarak hazırlanırlar."
+
+msgid "Just your voice."
+msgstr "Yalnızca sesin."
+
+msgid "We recommend it"
+msgstr "Bunu öneriyoruz"
+
+msgid "Takes out the keyboard, fans and other noise"
+msgstr "Klavyeyi, fanları ve diğer gürültüleri çıkarır"
+
+msgid "Trying it on your processor…"
+msgstr "İşlemcinde deneniyor…"
+
+msgid "Your processor cleans a 30-second clip in about {} seconds, after saving it. It uses nothing while you play."
+msgstr "İşlemcin 30 saniyelik bir klibi kaydettikten sonra yaklaşık {} saniyede temizler. Oynarken hiçbir şey kullanmaz."
+
+msgid "On your processor each clip would take a long time to clean. Better without it, though you can turn it on."
+msgstr "İşlemcinde her klibin temizlenmesi uzun sürer. Kapalı kalması daha iyi, ama istersen açabilirsin."
+
+msgid "Someone talking near you will still be heard."
+msgstr "Yakınında konuşan biri yine de duyulur."
+
+msgid "One key and it's yours."
+msgstr "Tek tuş, ve senindir."
+
+msgid "Keep the last 30 seconds"
+msgstr "Son 30 saniyeyi sakla"
+
+msgid "Press the key you want"
+msgstr "İstediğin tuşa bas"
+
+msgid "Click the key to change it"
+msgstr "Değiştirmek için tuşa tıkla"
+
+msgid "Quietly, beside the clock"
+msgstr "Sessizce, saatin yanında"
+
+msgid "Kept is free and open source. If you like it, you can show it on your Discord profile."
+msgstr "Kept ücretsiz ve açık kaynak. Beğendiysen Discord profilinde gösterebilirsin."
+
+msgid "Kept doesn't show on Discord"
+msgstr "Kept Discord'da görünmez"
+
+msgid "Only during a game, as in “Rocket League with Kept”"
+msgstr "Yalnızca oyun sırasında, “Kept ile Rocket League” gibi"
+
+msgid "Whenever Kept is open"
+msgstr "Kept açık olduğu sürece"
+
+msgid "Also what you do in Kept, such as watching a clip"
+msgstr "Klip izlemek gibi Kept'te yaptıkların da"
+
+msgid "Kept is up and running."
+msgstr "Kept çalışıyor."
+
+msgid "Installing Kept…"
+msgstr "Kept yükleniyor…"
+
+msgid "Copying Kept"
+msgstr "Kept kopyalanıyor"
+
+msgid "Saving your choices"
+msgstr "Seçimlerin kaydediliyor"
+
+msgid "Adding it to the start menu"
+msgstr "Başlat menüsüne ekleniyor"
+
+msgid "Starting the recorder"
+msgstr "Kaydedici başlatılıyor"
+
+msgid "It waits beside the clock. Press {} in a game and the last 30 seconds are yours."
+msgstr "Saatin yanında bekler. Oyunda {} tuşuna bas, son 30 saniye senin olsun."
+
+msgid "Change settings"
+msgstr "Ayarları değiştir"
+
+msgid "Update"
+msgstr "Güncelle"
+
+msgid "Start"
+msgstr "Başla"
+
+msgid "Continue"
+msgstr "Devam"
+
+msgid "Continue anyway"
+msgstr "Yine de devam et"
+
+msgid "Install Kept"
+msgstr "Kept'i yükle"
+
+msgid "Open Kept"
+msgstr "Kept'i aç"
+
+# Messages, menus and names
+
+msgid "Demolition"
+msgstr "İmha"
+
+msgid "{} demolitions"
+msgstr "{} imha"
+
+msgid "Assist"
+msgstr "Asist"
+
+msgid "{} assists"
+msgstr "{} asist"
+
+msgid "Shot saved"
+msgstr "Kurtarış"
+
+msgid "{} saves"
+msgstr "{} kurtarış"
+
+msgid "Goal"
+msgstr "Gol"
+
+msgid "{} goals"
+msgstr "{} gol"
+
+msgid "Epic save"
+msgstr "Efsane kurtarış"
+
+msgid "{} epic saves"
+msgstr "{} efsane kurtarış"
+
+msgid "Overtime goal"
+msgstr "Uzatma golü"
+
+msgid "Hat trick"
+msgstr "Hat-trick"
+
+msgid "My clips train nobody's AI"
+msgstr "Kliplerim kimsenin yapay zekâsını eğitmez"
+
+msgid "Like Medal, without the bloat"
+msgstr "Medal gibi, ama fazlalıklar olmadan"
+
+msgid "Looking at clips"
+msgstr "Kliplere bakıyor"
+
+msgid "In the settings"
+msgstr "Ayarlarda"
+
+msgid "Watching a clip"
+msgstr "Bir klip izliyor"
+
+msgid "the settings file has a mistake: {}"
+msgstr "ayar dosyasında bir hata var: {}"
+
+msgid "the settings file cannot be read: {}"
+msgstr "ayar dosyası okunamıyor: {}"
+
+msgid "{} was {}, which is out of range. Using {}."
+msgstr "{} değeri {} idi, bu aralığın dışında. {} kullanılıyor."
+
+msgid "Clip length for {}"
+msgstr "{} için klip süresi"
+
+msgid "Recording after the hotkey"
+msgstr "Tuştan sonraki kayıt"
+
+msgid "Video height{}"
+msgstr "Video yüksekliği{}"
+
+msgid "Frame rate{}"
+msgstr "Kare hızı{}"
+
+msgid "Bitrate{}"
+msgstr "Bit hızı{}"
+
+msgid " for {}"
+msgstr " ({})"
+
+msgid "{} MB"
+msgstr "{} MB"
+
+msgid "The one Windows uses"
+msgstr "Windows'un kullandığı"
+
+msgid "You already use {} for something else."
+msgstr "{} tuşunu zaten başka bir şey için kullanıyorsun."
+
+msgid "No"
+msgstr "Hayır"
+
+msgid "Same as Windows"
+msgstr "Windows ile aynı"
+
+msgid "{} KB"
+msgstr "{} KB"
+
+msgid "{} GB"
+msgstr "{} GB"
+
+msgid "Today"
+msgstr "Bugün"
+
+msgid "Yesterday"
+msgstr "Dün"
+
+msgid "January"
+msgstr "Ocak"
+
+msgid "February"
+msgstr "Şubat"
+
+msgid "March"
+msgstr "Mart"
+
+msgid "April"
+msgstr "Nisan"
+
+msgid "May"
+msgstr "Mayıs"
+
+msgid "June"
+msgstr "Haziran"
+
+msgid "July"
+msgstr "Temmuz"
+
+msgid "August"
+msgstr "Ağustos"
+
+msgid "September"
+msgstr "Eylül"
+
+msgid "October"
+msgstr "Ekim"
+
+msgid "November"
+msgstr "Kasım"
+
+msgid "December"
+msgstr "Aralık"
+
+msgid "{} {}"
+msgstr "{1} {0}"
+
+msgid "{} {}, {}"
+msgstr "{1} {0} {2}"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "no graphics chip in this PC can encode {} video"
+msgstr "bu bilgisayardaki hiçbir ekran kartı {} video kodlayamıyor"
+
+msgid "this window or screen cannot be captured: {}"
+msgstr "bu pencere ya da ekran yakalanamıyor: {}"
+
+msgid "the window is gone"
+msgstr "pencere artık yok"
+
+msgid "The game is not in focus"
+msgstr "Oyun ön planda değil"
+
+msgid "so it is not being captured"
+msgstr "bu yüzden yakalanmıyor"
+
+msgid "The hotkey \"{}\" has more than one key."
+msgstr "“{}” kısayolunda birden fazla tuş var."
+
+msgid "The hotkey \"{}\" is not a key Kept knows."
+msgstr "“{}” kısayolu Kept'in tanıdığı bir tuş değil."
+
+msgid "The hotkey \"{}\" has no key."
+msgstr "“{}” kısayolunda tuş yok."
+
+msgid "The hotkey \"{}\" would block typing. Add Ctrl or Alt."
+msgstr "“{}” kısayolu yazı yazmayı engeller. Ctrl ya da Alt ekle."
+
+msgid "Kept is up to date, with version {}."
+msgstr "Kept güncel, sürüm {}."
+
+msgid "Not recording {}: {}"
+msgstr "{} kaydedilmiyor: {}"
+
+msgid "Starting to record {}"
+msgstr "Kayıt başlıyor: {}"
+
+msgid "Waiting for the window of {}"
+msgstr "Pencere bekleniyor: {}"
+
+msgid "Kept's window is missing. Installing Kept again brings it back."
+msgstr "Kept'in penceresi eksik. Kept'i yeniden yüklemek onu geri getirir."
+
+msgid "The settings could not be saved: {}"
+msgstr "Ayarlar kaydedilemedi: {}"
+
+msgid "The previous settings are still in use: {}"
+msgstr "Önceki ayarlar hâlâ kullanılıyor: {}"
+
+msgid "\"Start with Windows\" could not be changed: {}"
+msgstr "“Windows ile başlat” değiştirilemedi: {}"
+
+msgid "Do you want clips of your plays in Rocket League? Click here to choose what to save."
+msgstr "Rocket League'deki hareketlerinin kliplerini ister misin? Nelerin kaydedileceğini seçmek için buraya tıkla."
+
+msgid "Play clips are ready for Rocket League. If the game is open, close it and open it again."
+msgstr "Hareket klipleri Rocket League için hazır. Oyun açıksa kapatıp yeniden aç."
+
+msgid "Open Rocket League once and close it, so Kept can prepare play clips."
+msgstr "Kept'in hareket kliplerini hazırlayabilmesi için Rocket League'i bir kez açıp kapat."
+
+msgid "Rocket League's settings file could not be changed: {}"
+msgstr "Rocket League'in ayar dosyası değiştirilemedi: {}"
+
+msgid "Clip saved"
+msgstr "Klip kaydedildi"
+
+msgid "Fix the mistake in the settings file first."
+msgstr "Önce ayar dosyasındaki hatayı düzelt."
+
+msgid "{} is not being recorded yet, because it shows no picture. If this does not change, choose \"borderless window\" in the game's video settings."
+msgstr "{} henüz kaydedilmiyor, çünkü görüntü vermiyor. Bu değişmezse oyunun video ayarlarında “kenarlıksız pencere” seçeneğini seç."
+
+msgid "{} is not being recorded: {}"
+msgstr "{} kaydedilmiyor: {}"
+
+msgid "{} cannot be recorded: {}"
+msgstr "{} kaydedilemiyor: {}"
+
+msgid "No game is being recorded. The desktop can be recorded with its own key."
+msgstr "Kaydedilen bir oyun yok. Masaüstü kendi tuşuyla kaydedilebilir."
+
+msgid "Long recording started"
+msgstr "Uzun kayıt başladı"
+
+msgid "Desktop"
+msgstr "Masaüstü"
+
+msgid "Recording the desktop"
+msgstr "Masaüstü kaydediliyor"
+
+msgid "The desktop cannot be recorded: {}"
+msgstr "Masaüstü kaydedilemiyor: {}"
+
+msgid "Recording saved"
+msgstr "Kayıt kaydedildi"
+
+msgid "The screenshot could not be taken: {}"
+msgstr "Ekran görüntüsü alınamadı: {}"
+
+msgid "Screenshot saved"
+msgstr "Ekran görüntüsü kaydedildi"
+
+msgid "There is nothing to save: no game is being recorded."
+msgstr "Kaydedilecek bir şey yok: hiçbir oyun kaydedilmiyor."
+
+msgid "The clip could not be saved: recording ended first."
+msgstr "Klip kaydedilemedi: kayıt daha önce bitti."
+
+msgid "Kept overlay available in this game"
+msgstr "Kept katmanı bu oyunda kullanılabilir"
+
+msgid "A clip that was interrupted last time has been recovered: {}"
+msgstr "Geçen sefer yarım kalan bir klip kurtarıldı: {}"
+
+msgid "{} clips that were interrupted last time have been recovered."
+msgstr "Geçen sefer yarım kalan {} klip kurtarıldı."
+
+msgid "A clip was cut off while saving and may not play: {}"
+msgstr "Bir klip kaydedilirken kesildi ve oynamayabilir: {}"
+
+msgid "{} clips were cut off while saving and may not play: {}"
+msgstr "{} klip kaydedilirken kesildi ve oynamayabilir: {}"
+
+msgid "Another program already uses the hotkey \"{}\"."
+msgstr "“{}” kısayolunu başka bir program zaten kullanıyor."
+
+msgid "The clip could not be saved: {}"
+msgstr "Klip kaydedilemedi: {}"
+
+msgid "The recording has already ended."
+msgstr "Kayıt zaten bitti."
+
+msgid "Recording was interrupted for {} seconds."
+msgstr "Kayıt {} saniye kesintiye uğradı."
+
+msgid "The buffer folder cannot be used: {}"
+msgstr "Arabellek klasörü kullanılamıyor: {}"
+
+msgid "The disk cannot hold the whole buffer, so clips may be shorter: {}"
+msgstr "Disk tüm arabelleği alamıyor, klipler daha kısa olabilir: {}"
+
+msgid "There is no clip: nothing has been recorded yet."
+msgstr "Klip yok: henüz hiçbir şey kaydedilmedi."
+
+msgid "The long recording stopped, because the disk cannot be written: {}"
+msgstr "Diske yazılamadığı için uzun kayıt durdu: {}"
+
+msgid "The long recording could not be saved: {}"
+msgstr "Uzun kayıt kaydedilemedi: {}"
+
+msgid "There is no recording: no picture came."
+msgstr "Kayıt yok: hiç görüntü gelmedi."
+
+msgid "The long recording could not start: {}"
+msgstr "Uzun kayıt başlatılamadı: {}"
+
+msgid "Save clip"
+msgstr "Klip kaydet"
+
+msgid "Stop the long recording"
+msgstr "Uzun kaydı durdur"
+
+msgid "Start a long recording"
+msgstr "Uzun kayıt başlat"
+
+msgid "Stop recording the desktop"
+msgstr "Masaüstü kaydını durdur"
+
+msgid "Take a screenshot"
+msgstr "Ekran görüntüsü al"
+
+msgid "Open clips folder"
+msgstr "Klip klasörünü aç"
+
+msgid "Open settings file"
+msgstr "Ayar dosyasını aç"
+
+msgid "Quit"
+msgstr "Çıkış"
+
+msgid "Kept is still open. Close it and try again."
+msgstr "Kept hâlâ açık. Kapatıp tekrar dene."
+
+msgid "Kept could not be copied: {}"
+msgstr "Kept kopyalanamadı: {}"
+
+msgid "Your choices could not be saved: {}"
+msgstr "Seçimlerin kaydedilemedi: {}"
+
+msgid "Kept could not be added to Windows: {}"
+msgstr "Kept Windows'a eklenemedi: {}"
+
+msgid "Kept could not start: {}"
+msgstr "Kept başlatılamadı: {}"
+
+msgid "Windows does not let go of Kept's files. Restart the PC and try again."
+msgstr "Windows, Kept'in dosyalarını bırakmıyor. Bilgisayarı yeniden başlatıp tekrar dene."
+
+msgid "{} threads"
+msgstr "{} iş parçacığı"
+
+msgid "More than enough"
+msgstr "Fazlasıyla yeterli"
+
+msgid "Enough"
+msgstr "Yeterli"
+
+msgid "None found"
+msgstr "Bulunamadı"
+
+msgid "Records without slowing the game"
+msgstr "Oyunu yavaşlatmadan kaydeder"
+
+msgid "Cannot record"
+msgstr "Kayıt yapamıyor"
+
+msgid "{} already does something else in Kept."
+msgstr "{} Kept'te zaten başka bir iş yapıyor."
+
+msgid "Choose your language"
+msgstr "Dilini seç"

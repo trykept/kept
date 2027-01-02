@@ -1,0 +1,142 @@
+import { Look, Switch } from "../../kept-library/ui/parts.slint";
+import { Title, Quiet, Big, Line, Why, Page, Steps, Ghost, Top, Jobs } from "parts.slint";
+
+export component RemoveWindow inherits Window {
+    title: "Kept";
+    icon: @image-url("../../kept-library/ui/icons/app.svg");
+    no-frame: true;
+    width: 1040px;
+    height: 660px;
+    background: Look.back;
+    default-font-family: "Kept Sans";
+    default-font-size: 15px;
+
+    // 0 is something wrong, 1 what to delete, 2 removing.
+    in-out property <int> step;
+    in property <image> scene;
+    // Clips and screenshots, and the room they take.
+    in property <int> clips;
+    in property <int> screenshots;
+    in property <string> size;
+    in property <bool> counted;
+    in property <string> folder;
+    in-out property <bool> delete-clips;
+    in-out property <bool> delete-data;
+    in property <float> progress;
+    in property <int> job;
+    in property <string> problem;
+    // Clips that could not go.
+    in property <int> left;
+    in property <bool> ready;
+    property <bool> busy: step == 2 && !ready && problem == "";
+    property <bool> any: clips + screenshots > 0;
+
+    callback report();
+    callback remove();
+    callback open-folder();
+    callback minimize();
+    callback leave();
+
+    property <int> face: step == 0 ? 0 : step == 1 && !delete-clips && !delete-data ? 1 : 2;
+    property <int> faces;
+    changed face => { root.faces += 1; }
+    changed step => { focus.focus(); }
+
+    HorizontalLayout {
+        Rectangle {
+            width: 400px;
+            background: #453b8f;
+            clip: true;
+            Image { width: 100%; height: 100%; source: root.scene; }
+            Ghost {
+                changes: root.faces;
+                face: root.face == 0 ? @image-url("../../kept-library/ui/ghost/look.svg") : root.face == 1 ? @image-url("../../kept-library/ui/ghost/worried.svg") : @image-url("ghost/sad.svg");
+                size: root.step == 2 && root.ready ? 180px : root.face == 2 ? 224px : 240px;
+                middle-x: 200px;
+                middle-y: root.step == 2 && root.ready ? 372px : 336px;
+            }
+            Steps { x: 16px; y: 16px; width: parent.width - 32px; count: 3; now: root.step; }
+            WindowMoveArea { }
+        }
+
+        Rectangle {
+            WindowMoveArea { height: 46px; y: 0; }
+            Top { y: 0; can-close: !root.busy; minimize => { root.minimize(); } leave => { root.leave(); } }
+            Rectangle {
+                x: 40px;
+                y: 46px;
+                width: parent.width - 80px;
+                height: parent.height - 46px - 86px;
+
+                Page {
+                    at: 0;
+                    now: root.step;
+                    Title { text: @tr("Is something wrong?"); }
+                    Quiet { text: @tr("Tell us on GitHub. That's how we can fix it, for you and for everyone."); }
+                    Jobs {
+                        now: 9;
+                        numbers: true;
+                        jobs: [@tr("Open the page with the button below"), @tr("Choose “Report a problem”"), @tr("Write what happened, and press “Create”")];
+                    }
+                    HorizontalLayout {
+                        alignment: LayoutAlignment.start;
+                        padding-top: 6px;
+                        Big { text: @tr("Report it on GitHub"); main: true; clicked => { root.report(); } }
+                    }
+                }
+
+                Page {
+                    at: 1;
+                    now: root.step;
+                    spacing: 9px;
+                    Title { text: @tr("Are you leaving already?"); }
+                    Quiet { text: @tr("You choose what goes with Kept."); }
+                    Line {
+                        title: @tr("Delete my clips and screenshots");
+                        text: !root.counted ? @tr("Counting them…") : !root.any ? @tr("There are none")
+                            : @tr("Clips: {0}. Screenshots: {1}. In all, {2}. They go to the Recycle Bin.", root.clips, root.screenshots, root.size);
+                        if root.any: Switch { on: root.delete-clips; label: @tr("Delete my clips and screenshots"); toggled => { root.delete-clips = !root.delete-clips; } }
+                    }
+                    Line {
+                        title: @tr("Delete my data");
+                        text: @tr("Your settings, favorites and clip titles");
+                        Switch { on: root.delete-data; label: @tr("Delete my data"); toggled => { root.delete-data = !root.delete-data; } }
+                    }
+                    if root.any && !root.delete-clips: Why { text: @tr("Your clips stay in {}", root.folder); }
+                }
+
+                Page {
+                    at: 2;
+                    now: root.step;
+                    Title { text: root.ready ? @tr("See you soon.") : root.problem != "" ? @tr("That did not work.") : @tr("Removing Kept…"); }
+                    if root.problem != "": Quiet { text: root.problem; }
+                    if root.problem == "" && !root.ready: Jobs { now: root.job; jobs: [@tr("Closing Kept"), root.delete-clips ? @tr("Moving your clips to the Recycle Bin") : @tr("Keeping your clips safe"), @tr("Removing the program")]; }
+                    if root.ready: Quiet {
+                        text: root.left > 0 ? @tr("Kept is gone, but {} files could not be deleted. They are still in {}", root.left, root.folder)
+                            : root.any && !root.delete-clips ? @tr("Kept is gone. Your clips are still in {}", root.folder)
+                            : @tr("Kept is gone. Thanks for trying it.");
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                x: 40px;
+                y: parent.height - 72px;
+                width: parent.width - 80px;
+                height: 44px;
+                spacing: 10px;
+                if root.step == 0: Big { text: @tr("Keep Kept"); plain: true; clicked => { root.leave(); } }
+                if root.step == 1: Big { text: @tr("Back"); plain: true; clicked => { root.step = 0; } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.step == 0: Big { text: @tr("Uninstall anyway"); clicked => { root.step = 1; } }
+                if root.step == 1: Big { text: @tr("Keep Kept"); clicked => { root.leave(); } }
+                if root.step == 1: Big { text: root.delete-clips ? @tr("Uninstall and delete clips") : @tr("Uninstall"); danger: true; clicked => { root.remove(); } }
+                if root.step == 2 && root.problem != "": Big { text: @tr("Try again"); main: true; clicked => { root.remove(); } }
+                if root.step == 2 && root.ready && (root.left > 0 || (root.any && !root.delete-clips)): Big { text: @tr("Open my clips"); clicked => { root.open-folder(); } }
+                if root.step == 2 && root.ready: Big { text: @tr("Close"); main: true; clicked => { root.leave(); } }
+            }
+        }
+    }
+    // Takes the keyboard, so that Tab starts from the top. Enter does nothing here on purpose.
+    focus := FocusScope { width: 0px; init => { self.focus(); } }
+}

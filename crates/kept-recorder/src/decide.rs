@@ -48,29 +48,16 @@ pub fn recovery_message(found: &Interrupted) -> Option<String> {
     let mut lines = vec![];
     match &found.recovered[..] {
         [] => {}
-        [one] => lines.push(tr!(
-            "A clip that was interrupted last time has been recovered: {}",
-            "Se ha recuperado un clip que se interrumpió la última vez: {}",
-            name(one)
-        )),
-        more => lines.push(tr!(
-            "{} clips that were interrupted last time have been recovered.",
-            "Se han recuperado {} clips que se interrumpieron la última vez.",
-            more.len()
-        )),
+        [one] => lines.push(tr!("A clip that was interrupted last time has been recovered: {}", name(one))),
+        more => lines.push(tr!("{} clips that were interrupted last time have been recovered.", more.len())),
     }
     match &found.incomplete[..] {
         [] => {}
-        [one] => lines.push(tr!(
-            "A clip was cut off while saving and may not play: {}",
-            "Un clip se cortó al guardarse y puede que no se reproduzca: {}",
-            name(one)
-        )),
+        [one] => lines.push(tr!("A clip was cut off while saving and may not play: {}", name(one))),
         more => {
             let names: Vec<_> = more.iter().map(name).collect();
             lines.push(tr!(
                 "{} clips were cut off while saving and may not play: {}",
-                "{} clips se cortaron al guardarse y puede que no se reproduzcan: {}",
                 more.len(),
                 names.join(", ")
             ));

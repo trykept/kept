@@ -29,10 +29,15 @@ pub struct Picture {
 pub struct Capture {
     target: CaptureTarget,
     device: IDirect3DDevice,
+    fps: u32,
+    clock: Clock,
+    open: Option<Open>,
+}
+
+struct Open {
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
     size: SizeInt32,
-    clock: Clock,
 }
 
 const FORMAT: DirectXPixelFormat = DirectXPixelFormat::B8G8R8A8UIntNormalized;
@@ -40,35 +45,32 @@ const BUFFERS: i32 = 2;
 
 impl Capture {
     pub fn start(target: CaptureTarget, device: &ID3D11Device, fps: u32, clock: Clock) -> Result<Self> {
-        let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
-        let item: GraphicsCaptureItem = unsafe {
-            match target {
-                CaptureTarget::Window(w) => interop.CreateForWindow(HWND(w as *mut _))?,
-                CaptureTarget::PrimaryMonitor => interop.CreateForMonitor(monitor_of(target))?,
-            }
-        };
         let dxgi: IDXGIDevice = device.cast()?;
         let device: IDirect3DDevice = unsafe { CreateDirect3D11DeviceFromDXGIDevice(&dxgi)? }.cast()?;
-        let size = item.Size()?;
-        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&device, FORMAT, BUFFERS, size)?;
-        let session = pool.CreateCaptureSession(&item)?;
-        // Older Windows versions lack these two. Recording works without them.
-        let _ = session.SetIsBorderRequired(false);
-        let half_frame = windows::Foundation::TimeSpan { duration: 5_000_000 / i64::from(fps) };
-        let _ = session.SetMinUpdateInterval(half_frame);
-        session.StartCapture()?;
-        Ok(Self { target, device, pool, session, size, clock })
+        let open = Some(Open::start(target, &device, fps)?);
+        Ok(Self { target, device, fps, clock, open })
+    }
+
+    /// Stops or goes on. Does nothing when it is so already.
+    pub fn pause(&mut self, pause: bool) -> Result<()> {
+        if pause {
+            self.open = None;
+        } else if self.open.is_none() {
+            self.open = Some(Open::start(self.target, &self.device, self.fps)?);
+        }
+        Ok(())
     }
 
     /// The newest picture since the last call, if there is one.
     pub fn newest(&mut self) -> Result<Option<Picture>> {
+        let Some(open) = &mut self.open else { return Ok(None) };
         let mut newest = None;
-        while let Ok(f) = self.pool.TryGetNextFrame() {
+        while let Ok(f) = open.pool.TryGetNextFrame() {
             newest = Some(f);
         }
         let Some(frame) = newest else { return Ok(None) };
         let content = frame.ContentSize()?;
-        let used = (content.Width.min(self.size.Width), content.Height.min(self.size.Height));
+        let used = (content.Width.min(open.size.Width), content.Height.min(open.size.Height));
         let access: IDirect3DDxgiInterfaceAccess = frame.Surface()?.cast()?;
         let picture = Picture {
             texture: unsafe { access.GetInterface()? },
@@ -76,16 +78,37 @@ impl Capture {
             time: self.clock.from_100ns(frame.SystemRelativeTime()?.duration),
             _frame: frame,
         };
-        if content != self.size && content.Width > 0 && content.Height > 0 {
+        if content != open.size && content.Width > 0 && content.Height > 0 {
             // The window changed size, so later pictures need larger or smaller buffers.
-            self.size = content;
-            self.pool.Recreate(&self.device, FORMAT, BUFFERS, content)?;
+            open.size = content;
+            open.pool.Recreate(&self.device, FORMAT, BUFFERS, content)?;
         }
         Ok(Some(picture))
     }
 
     pub fn target_closed(&self) -> bool {
         is_closed(self.target)
+    }
+}
+
+impl Open {
+    fn start(target: CaptureTarget, device: &IDirect3DDevice, fps: u32) -> Result<Self> {
+        let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
+        let item: GraphicsCaptureItem = unsafe {
+            match target {
+                CaptureTarget::Window(w) => interop.CreateForWindow(HWND(w as *mut _))?,
+                CaptureTarget::PrimaryMonitor => interop.CreateForMonitor(monitor_of(target))?,
+            }
+        };
+        let size = item.Size()?;
+        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(device, FORMAT, BUFFERS, size)?;
+        let session = pool.CreateCaptureSession(&item)?;
+        // Older Windows versions lack these two. Recording works without them.
+        let _ = session.SetIsBorderRequired(false);
+        let half_frame = windows::Foundation::TimeSpan { duration: 5_000_000 / i64::from(fps) };
+        let _ = session.SetMinUpdateInterval(half_frame);
+        session.StartCapture()?;
+        Ok(Self { pool, session, size })
     }
 }
 
@@ -96,7 +119,7 @@ pub fn is_closed(target: CaptureTarget) -> bool {
     }
 }
 
-impl Drop for Capture {
+impl Drop for Open {
     fn drop(&mut self) {
         let _ = self.session.Close();
         let _ = self.pool.Close();

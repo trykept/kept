@@ -1,6 +1,6 @@
 //! Opens clips that Kept wrote, ready to be changed and written again.
 
-use super::{codec_config, read_sources, walk};
+use super::{codec_config, read_highlight, read_sources, walk};
 use crate::buffer::{ClipData, TrackData};
 use crate::spill::SpillFile;
 use crate::types::*;
@@ -221,7 +221,7 @@ pub fn open_clip(path: &Path) -> io::Result<ClipData> {
         return Err(bad("it does not start with a whole picture"));
     }
     let end = start + to_micros(at, scale);
-    Ok(ClipData { video_format, audio_format, video, tracks, start, end })
+    Ok(ClipData { video_format, audio_format, video, tracks, start, end, highlight: read_highlight(path)? })
 }
 
 #[cfg(test)]

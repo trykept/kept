@@ -15,13 +15,23 @@ pub struct Paths {
     pub icons: PathBuf,
     /// Copies made for other programs. They can be made again.
     pub shared: PathBuf,
+    /// A newer Kept, until it is installed.
+    pub update: PathBuf,
     pub log: PathBuf,
+    /// Where Rocket League keeps the file that lets other programs listen to it.
+    pub rocket_league: PathBuf,
+    /// What Kept changed in games, to be able to undo it.
+    pub changed: PathBuf,
+    /// Exists while Kept wants to know whether to save clips of Rocket League by itself.
+    pub question: PathBuf,
     /// Favorites, titles and app sounds.
     pub library: PathBuf,
     /// Used when the settings do not name a folder.
     pub clips: PathBuf,
     pub window_class: String,
 }
+
+const ROCKET_LEAGUE: &str = "My Games/Rocket League/TAGame/Config/TAStatsAPI.ini";
 
 fn known(id: &GUID) -> Option<PathBuf> {
     unsafe {
@@ -49,7 +59,11 @@ impl Paths {
                 buffer: d.join("buffer"),
                 icons: d.join("icons"),
                 shared: d.join("shared"),
+                update: d.join("update"),
                 log: d.join("log.txt"),
+                rocket_league: d.join("Documents").join(ROCKET_LEAGUE),
+                changed: d.join("changed"),
+                question: d.join("ask-rocket-league"),
                 library: d.join("library.json"),
                 clips: d.join("clips"),
                 window_class: window_class(Some(&d)),
@@ -63,7 +77,11 @@ impl Paths {
             buffer: local.join("buffer"),
             icons: local.join("icons"),
             shared: local.join("shared"),
+            update: local.join("update"),
             log: local.join("log.txt"),
+            rocket_league: known(&FOLDERID_Documents)?.join(ROCKET_LEAGUE),
+            changed: roaming.join("changed"),
+            question: roaming.join("ask-rocket-league"),
             clips: known(&FOLDERID_Videos)?.join("Kept"),
             window_class: window_class(None),
         })

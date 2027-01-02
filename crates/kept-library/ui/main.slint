@@ -1,26 +1,29 @@
+import "../../../fonts/Kept-Regular.ttf";
+import "../../../fonts/Kept-Bold.ttf";
 import { LineEdit } from "std-widgets.slint";
 import { Look, Words, Button, Sheet, Frame } from "parts.slint";
 import { Library, Show, Order, Kind, Space, Card, Group, Game, Rail, LibraryPage } from "library.slint";
 import { Top, TopBar, Recorder } from "top.slint";
 import { Preset, Presets, PresetCard } from "presets.slint";
-import { Config, SettingsPage, Section, Pick, Key, GameRow } from "settings.slint";
+import { Config, SettingsPage, Section, Pick, Key, GameRow, Play, RocketPlays } from "settings.slint";
 import { Editor, EditorPage, Sound, Source, Choice, ChoiceKind, Work, Place, Ready } from "editor.slint";
 
-export { Preset, Config, Section, Pick, Key, GameRow, Top, Recorder, Library, Show, Order, Kind, Space, Card, Group, Game, Editor, Sound, Source, Choice, ChoiceKind, Work, Place, Ready, Frame }
+export { Preset, Config, Section, Pick, Key, GameRow, Play, Top, Recorder, Library, Show, Order, Kind, Space, Card, Group, Game, Editor, Sound, Source, Choice, ChoiceKind, Work, Place, Ready, Frame }
 
-export enum Ask { none, smaller, delete, leave, name }
+export enum Ask { none, smaller, delete, leave, name, rocket-league }
 export enum Notice { none, saved, exported, smaller, no-gain, deleted, failed, settings-broken, library-broken, cannot-open, copied, too-long, new-clip, picture }
 
 export component Main inherits Window {
     title: "Kept";
     no-frame: true;
     resize-border-width: self.maximized ? 0px : 5px;
-    icon: @image-url("icons/logo.svg");
+    icon: @image-url("icons/app.svg");
     preferred-width: 1320px;
     preferred-height: 820px;
     min-width: 940px;
     min-height: 620px;
     background: Look.back;
+    default-font-family: "Kept Sans";
     default-font-size: 14px;
 
     in property <bool> editing;
@@ -111,6 +114,22 @@ export component Main inherits Window {
         for p in [Preset.featherweight, Preset.sweet-spot, Preset.showpiece]: PresetCard {
             preset: p;
             clicked => { root.box = Ask.none; root.make-smaller(p); }
+        }
+    }
+    if root.box == Ask.rocket-league: Sheet {
+        title: @tr("Do you want clips of your plays in Rocket League?");
+        box-width: 500px;
+        closed => { root.box = Ask.none; Config.set-auto-rocket(false); }
+        Words { text: @tr("Kept saves your best plays by itself. Only what you do counts, not your teammates."); color: Look.quiet; wrap: word-wrap; }
+        Rectangle { height: 1px; background: Look.line; }
+        RocketPlays { }
+        Rectangle { height: 1px; background: Look.line; }
+        Words { text: @tr("Kept will change one line in a Rocket League settings file, which is the game's official way to tell other programs about your plays. If you turn this off, the line goes back. You can change all this in Settings."); color: Look.quiet; font-size: 13px; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Button { text: @tr("No, thanks"); clicked => { root.box = Ask.none; Config.set-auto-rocket(false); } }
+            Button { text: @tr("Turn on"); main: true; enabled: Config.auto-goals || Config.auto-saves || Config.auto-assists || Config.auto-demolitions; clicked => { root.box = Ask.none; Config.set-auto-rocket(true); } }
         }
     }
     if root.box == Ask.delete: Sheet {

@@ -1,10 +1,10 @@
 //! Small things that Windows does for the user.
 
 use crate::PlatformError;
-use kept_core::settings::Language;
+use kept_core::texts;
 use std::path::{Path, PathBuf};
 use windows::core::{w, HSTRING};
-use windows::Win32::Globalization::GetUserDefaultUILanguage;
+use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName};
 use windows::Win32::System::Com::*;
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
@@ -48,14 +48,14 @@ pub fn recycle(file: &Path) -> Result<(), PlatformError> {
     }
 }
 
-/// True for Spanish. Every other system language gets English.
-pub fn spanish(wanted: Language) -> bool {
-    match wanted {
-        Language::En => false,
-        Language::Es => true,
-        // The low ten bits say which language, whatever the country.
-        Language::Auto => (unsafe { GetUserDefaultUILanguage() } & 0x3ff) == 0x0a,
-    }
+/// The place in `texts::LANGUAGES` of the one wanted, or of Windows' own. English when Kept has neither.
+pub fn language(wanted: &str) -> usize {
+    let system = || {
+        let mut name = [0; 85];
+        let len = unsafe { LCIDToLocaleName(GetUserDefaultUILanguage().into(), Some(&mut name), 0) };
+        texts::find(&String::from_utf16_lossy(&name[..(len.max(1) - 1) as usize]))
+    };
+    texts::find(wanted).or_else(system).unwrap_or(0)
 }
 
 /// Brings a window of another program to the front. False when there is none.
@@ -70,6 +70,17 @@ pub fn bring_forward(class: &str, title: &str) -> bool {
     }
 }
 
+/// Whether another program shows a window like this.
+pub fn is_open(class: &str, title: &str) -> bool {
+    unsafe { FindWindowW(&HSTRING::from(class), &HSTRING::from(title)).is_ok() }
+}
+
+/// Whether something fills the screen, such as a game or a film.
+pub fn full_screen() -> bool {
+    let state = unsafe { SHQueryUserNotificationState() };
+    state.is_ok_and(|s| [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&s))
+}
+
 /// The title of another program's window. None when there is no such window.
 pub fn window_title(class: &str) -> Option<String> {
     unsafe {
@@ -77,6 +88,18 @@ pub fn window_title(class: &str) -> Option<String> {
         let mut text = [0u16; 512];
         let len = GetWindowTextW(w, &mut text);
         Some(String::from_utf16_lossy(&text[..len.max(0) as usize]))
+    }
+}
+
+/// Hands a text to another program's window. Does not wait for long, nor fail when it is gone.
+pub fn tell(class: &str, text: &str) {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+    unsafe {
+        let Ok(w) = FindWindowW(&HSTRING::from(class), None) else { return };
+        let data = COPYDATASTRUCT { dwData: 1, cbData: text.len() as u32, lpData: text.as_ptr() as *mut _ };
+        let at = LPARAM(&raw const data as isize);
+        SendMessageTimeoutW(w, WM_COPYDATA, WPARAM(0), at, SMTO_ABORTIFHUNG, 200, None);
     }
 }
 

@@ -1,4 +1,4 @@
-//! Screen capture, video encoding and sound, with one version per operating system.
+//! Screen capture, video encoding and sound, with what Windows brings.
 
 use kept_core::timeline::Block;
 use kept_core::tr;
@@ -9,8 +9,10 @@ use kept_core::{
 #[cfg(windows)]
 #[path = "windows/mod.rs"]
 mod os;
+mod remix;
 
 pub use os::*;
+pub use remix::{clean_track, mix_again, MIX_BITRATE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureTarget {
@@ -45,11 +47,11 @@ pub trait VideoRecorder: Send {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
-    #[error("{}", tr!("no graphics chip in this PC can encode {codec:?} video", "ninguna tarjeta gráfica de este PC puede codificar vídeo {codec:?}"))]
+    #[error("{}", tr!("no graphics chip in this PC can encode {} video", format!("{codec:?}")))]
     NoHardwareEncoder { codec: VideoCodec },
-    #[error("{}", tr!("this window or screen cannot be captured: {}", "no se puede capturar esta ventana o pantalla: {}", .0))]
+    #[error("{}", tr!("this window or screen cannot be captured: {}", .0))]
     CaptureUnavailable(String),
-    #[error("{}", tr!("the window is gone", "la ventana ya no está"))]
+    #[error("{}", tr!("the window is gone"))]
     TargetClosed,
     #[error("{0}")]
     Os(String),

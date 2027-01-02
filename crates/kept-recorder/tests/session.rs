@@ -2,9 +2,12 @@
 #![cfg(windows)]
 
 use kept_core::games::GameId;
+use kept_core::highlights::{Highlight, Moment, Play, FOOTAGE};
 use kept_core::settings::Settings;
+use kept_core::voice::CleanVoice;
 use kept_core::*;
 use kept_platform::*;
+use kept_recorder::clean::clean_clip;
 use kept_recorder::session::*;
 use std::f32::consts::TAU;
 use std::path::{Path, PathBuf};
@@ -29,6 +32,31 @@ impl VideoRecorder for Fake {
 }
 impl AudioRecorder for Fake {
     fn stop(&mut self) {}
+}
+
+/// Stands in for the voice model: everything comes out at half the loudness, and late.
+struct Quieter {
+    input: Vec<f32>,
+    late: Vec<f32>,
+}
+
+fn quieter() -> Box<dyn CleanVoice> {
+    Box::new(Quieter { input: vec![], late: vec![0.0; 2_400] })
+}
+
+impl CleanVoice for Quieter {
+    fn push(&mut self, mono: &[f32], out: &mut Vec<f32>) {
+        self.input.extend(mono);
+        let whole = self.input.len() / 480 * 480;
+        self.late.extend(self.input.drain(..whole).map(|v| v / 2.0));
+        out.extend(self.late.drain(..whole));
+    }
+    fn delay(&self) -> usize {
+        2_400
+    }
+    fn waiting(&self) -> usize {
+        self.input.len()
+    }
 }
 
 /// Stands in for the screen and sound devices.
@@ -62,6 +90,7 @@ impl Sim {
         };
         let mut settings = Settings { clip_dir: sim.dir.path().join("clips"), ..Default::default() };
         change(&mut settings);
+        let clean = settings.audio.isolate_voice;
         let (now, video, audio, starts) =
             (sim.now.clone(), sim.video.clone(), sim.audio.clone(), sim.starts.clone());
         let game_runs = sim.game_runs.clone();
@@ -86,8 +115,10 @@ impl Sim {
                 Ok(Box::new(Fake))
             }),
             new_encoder: Box::new(|| new_aac_encoder(160_000)),
+            new_cleaner: clean.then(|| Arc::new(|| Ok(quieter())) as NewCleaner),
             now: Box::new(move || now.load(Ordering::SeqCst)),
             local_time: Box::new(|| "2027-01-01 21-30-05".into()),
+            footage: FOOTAGE,
         };
         let game = GameId { id: "dota 2".into(), name: "Dota 2".into() };
         let spill = sim.dir.path().join("buffer");
@@ -405,5 +436,139 @@ fn a_long_recording_survives_a_restart_and_the_end_of_the_game() {
     for f in files {
         let SaveResult::Saved(p) = f else { panic!("{f:?}") };
         assert!(video_packets(&p) >= 240, "{}", video_packets(&p));
+    }
+}
+
+#[test]
+fn a_moment_is_kept_with_its_reason_long_after_it_happened() {
+    let (mut sim, session) = Sim::start(|s| s.after_hotkey_seconds = 10);
+    sim.play(55.0);
+    let highlight = Highlight { play: Play::Goal, count: 2 };
+    // Longer ago than the key could reach.
+    let path = saved(session.keep(Moment { start: 6 * S, end: 34 * S, highlight }));
+    assert!((28 * 60..=29 * 60 + 1).contains(&video_packets(&path)), "{}", video_packets(&path));
+    assert_eq!(mp4::read_highlight(&path).unwrap(), Some(highlight));
+}
+
+#[test]
+fn a_moment_cut_short_by_the_game_closing_is_not_moved() {
+    let (mut sim, session) = Sim::start(|_| {});
+    sim.play(30.0);
+    sim.send_video(VideoEvent::Stopped(StopReason::TargetClosed));
+    wait_for("the end", || session.status() == SessionStatus::Ended);
+    let highlight = Highlight { play: Play::OvertimeGoal, count: 1 };
+    let path = saved(session.keep(Moment { start: 8 * S, end: 36 * S, highlight }));
+    assert_eq!(video_packets(&path), 22 * 60);
+}
+
+/// Where a steady tone is in its swing, from 0 to 1, in the second that starts at `from`.
+fn phase(s: &[f32], hz: f32, from: usize) -> f32 {
+    let (mut a, mut b) = (0.0, 0.0);
+    for (i, v) in s[from..from + 48_000].iter().enumerate() {
+        let angle = TAU * (hz * i as f32 / 48_000.0).fract();
+        a += v * angle.cos();
+        b += v * angle.sin();
+    }
+    a.atan2(b) / TAU
+}
+
+#[test]
+fn a_saved_clip_is_cleaned_without_moving_anything() {
+    let (mut sim, session) = Sim::start(|_| {});
+    sim.play(12.0);
+    let rx = session.save(SaveRequest { pressed_at: sim.now(), seconds: 10 });
+    sim.play(2.0);
+    let path = saved(rx);
+    let before: Vec<_> = (0..5).map(|n| decode(&path, n)).collect();
+    let pictures = video_packets(&path);
+
+    assert!(clean_clip(&path, || Ok(quieter())).unwrap());
+
+    let after: Vec<_> = (0..5).map(|n| decode(&path, n)).collect();
+    assert_eq!(video_packets(&path), pictures);
+    // The microphone is the fourth track, and is heard in the mix.
+    for (track, hz, want) in [(3, 3_200.0, 0.05), (0, 3_200.0, 0.05), (0, 400.0, 0.1), (0, 800.0, 0.1)] {
+        let (was, is) = (&before[track], &after[track]);
+        assert!((level(is, hz) - want).abs() < 0.005, "{hz} on track {track}: {}", level(is, hz));
+        for second in [1, 5, 8] {
+            let moved = phase(is, hz, second * 48_000) - phase(was, hz, second * 48_000);
+            let moved = (moved - moved.round()).abs();
+            assert!(moved < 0.05, "{hz} on track {track} moved {moved} of a swing");
+        }
+    }
+    assert!(level(&after[0], 1_600.0) < 0.01, "music stays out of the mix");
+    assert_eq!(before[4], after[4], "other tracks are not touched");
+}
+
+#[test]
+fn a_clip_changed_or_deleted_meanwhile_is_left_alone() {
+    let (mut sim, session) = Sim::start(|_| {});
+    sim.play(5.0);
+    let rx = session.save(SaveRequest { pressed_at: sim.now(), seconds: 3 });
+    sim.play(2.0);
+    let path = saved(rx);
+    let edited = mp4::open_clip(&path).unwrap();
+    let edit = || {
+        let mut short = edited.clone();
+        short.trim(0, S);
+        mp4::replace_clip(&short, &path).unwrap();
+        Ok(quieter())
+    };
+    assert!(!clean_clip(&path, edit).unwrap());
+    let length = decode(&path, 0).len();
+    assert!(length < 2 * 48_000, "the edit is kept: {length}");
+
+    let delete = || {
+        std::fs::remove_file(&path).unwrap();
+        Ok(quieter())
+    };
+    assert!(!clean_clip(&path, delete).unwrap());
+    assert!(sim.files().is_empty());
+
+    // A failure leaves the clip as it was.
+    let rx = session.save(SaveRequest { pressed_at: sim.now(), seconds: 3 });
+    sim.play(2.0);
+    let path = saved(rx);
+    let before = std::fs::read(&path).unwrap();
+    assert!(clean_clip(&path, || Err("no model".into())).is_err());
+    assert!(before == std::fs::read(&path).unwrap());
+}
+
+#[test]
+fn the_microphone_is_cleaned_during_a_long_recording() {
+    for clean in [true, false] {
+        let (mut sim, session) = Sim::start(|s| s.audio.isolate_voice = clean);
+        sim.play(5.0);
+        // Made-up time runs faster than the session, which has to catch up first.
+        let catch_up = || std::thread::sleep(Duration::from_millis(600));
+        catch_up();
+        let (tx, rx) = channel();
+        session.start_long(tx);
+        wait_for("the recording", || session.is_long());
+        // The cleaner is made on another thread.
+        catch_up();
+        sim.play(10.0);
+        catch_up();
+        session.stop_long();
+        catch_up();
+        sim.play(2.0);
+        let path = saved(rx);
+        let microphone = decode(&path, 3);
+        let want = if clean { 0.05 } else { 0.1 };
+        let late = &microphone[3 * 48_000..];
+        assert!((level(late, 3_200.0) - want).abs() < 0.005, "{clean}: {}", level(late, 3_200.0));
+        assert!((level(&decode(&path, 0)[3 * 48_000..], 3_200.0) - want).abs() < 0.005);
+        // One steady tone from the first second to the last means that nothing was lost or moved.
+        let moved = phase(&microphone, 3_200.0, 0) - phase(&microphone, 3_200.0, 8 * 48_000);
+        assert!((moved - moved.round()).abs() < 0.05, "{clean}: moved {moved} of a swing");
+
+        // Afterwards the microphone is as loud as before.
+        sim.play(8.0);
+        catch_up();
+        let rx = session.save(SaveRequest { pressed_at: sim.now(), seconds: 5 });
+        sim.play(2.0);
+        let after = decode(&saved(rx), 3);
+        // The last seconds, which came at an even pace.
+        assert!((level(&after[2 * 48_000..], 3_200.0) - 0.1).abs() < 0.005);
     }
 }

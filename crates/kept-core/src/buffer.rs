@@ -1,5 +1,6 @@
 //! The replay buffer: the last moments of encoded video and audio.
 
+use crate::highlights::Highlight;
 use crate::spill::SpillFile;
 use crate::types::*;
 use std::collections::{HashMap, VecDeque};
@@ -29,6 +30,8 @@ pub struct ClipData {
     pub tracks: Vec<TrackData>,
     pub start: Micros,
     pub end: Micros,
+    /// Set when Kept saved the clip by itself.
+    pub highlight: Option<Highlight>,
 }
 
 impl ClipData {
@@ -233,6 +236,7 @@ impl ReplayBuffer {
             tracks,
             start,
             end,
+            highlight: None,
         })
     }
 

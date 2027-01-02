@@ -119,6 +119,7 @@ fn clip(dir: &Path, codec: VideoCodec, from: i64) -> ClipData {
         ],
         start: from,
         end: 5 * S,
+        highlight: None,
     }
 }
 
@@ -475,4 +476,24 @@ fn a_crash_loses_only_the_end_of_a_long_recording() {
     assert!((30..=120).contains(&length), "{length}");
     ffmpeg(&["-i", path.to_str().unwrap(), "-map", "0", "-f", "null", "-"]);
     assert_eq!(std::fs::read_dir(&clips).unwrap().count(), 1);
+}
+
+#[test]
+fn the_reason_for_a_clip_stays_with_it() {
+    use kept_core::highlights::{Highlight, Play};
+    let dir = TempDir::new().unwrap();
+    let mut c = clip(dir.path(), VideoCodec::H264, 0);
+    let path = save(dir.path(), &c);
+    assert_eq!(mp4::read_highlight(Path::new(&path)).unwrap(), None);
+    std::fs::remove_file(&path).unwrap();
+    c.highlight = Some(Highlight { play: Play::Goal, count: 2 });
+    let path = save(dir.path(), &c);
+    let path = Path::new(&path);
+    assert_eq!(mp4::read_highlight(path).unwrap(), c.highlight);
+    assert_eq!(mp4::read_sources(path).unwrap().len(), c.tracks.len());
+    // Writing it again keeps the reason, and the picture is where the file says.
+    let again = mp4::open_clip(path).unwrap();
+    mp4::replace_clip(&again, path).unwrap();
+    assert_eq!(mp4::read_highlight(path).unwrap(), c.highlight);
+    assert_eq!(mp4::open_clip(path).unwrap().video[3].data.load().unwrap(), c.video[3].data.load().unwrap());
 }
